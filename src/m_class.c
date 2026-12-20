@@ -21,7 +21,39 @@
 
 #include "m_private_utils.h"
 
-static t_symbol *class_loadsym;     /* name under which an extern is invoked */
+void push_loadsym(t_symbol*s);
+t_symbol*pop_loadsym(void);
+
+typedef struct _symbolstack
+{
+    t_symbol *s_loadsymbol;
+    struct _symbolstack *s_previous;
+} t_symbolstack;
+
+static PERTHREAD t_symbolstack *class_loadsymbol = 0;  /* name extern is invoked as */
+
+void push_loadsym(t_symbol*s) {
+    t_symbolstack*stack = (t_symbolstack*)getbytes(sizeof(t_symbolstack));
+    if(!stack) return;
+    stack->s_loadsymbol = s;
+    stack->s_previous = class_loadsymbol;
+    class_loadsymbol = stack;
+}
+
+t_symbol*pop_loadsym(void) {
+    t_symbol*s = 0;
+    t_symbolstack*stack = class_loadsymbol;
+    if(!stack) return 0;
+    s = stack->s_loadsymbol;
+    class_loadsymbol = stack->s_previous;
+    freebytes(stack, sizeof(*stack));
+    return s;
+}
+
+t_symbol*peek_loadsym(void) {
+    return class_loadsymbol?class_loadsymbol->s_loadsymbol:0;
+}
+
 static void pd_defaultfloat(t_pd *x, t_float f);
 static void pd_defaultlist(t_pd *x, t_symbol *s, int argc, t_atom *argv);
 t_pd pd_objectmaker;    /* factory for creating "object" boxes */
@@ -178,15 +210,22 @@ t_pdinstance *pdinstance_new(void)
     pd_instances[pd_ninstances] = x;
     for (c = class_list; c; c = c->c_next)
     {
+            /* method entries */
         c->c_methods = (t_methodentry **)t_resizebytes(c->c_methods,
             pd_ninstances * sizeof(*c->c_methods),
-            (pd_ninstances + 1) * sizeof(*c->c_methods));
+                (pd_ninstances + 1) * sizeof(*c->c_methods));
         c->c_methods[pd_ninstances] = t_getbytes(0);
         for (i = 0; i < c->c_nmethod; i++)
             class_addmethodtolist(c, &c->c_methods[pd_ninstances], i,
                 c->c_methods[0][i].me_fun,
                 dogensym(c->c_methods[0][i].me_name->s_name, 0, x),
                     c->c_methods[0][i].me_arg, x);
+            /* instance data */
+        c->c_data = (t_class_data *)t_resizebytes(c->c_data,
+            pd_ninstances * sizeof(*c->c_data),
+                (pd_ninstances + 1) * sizeof(*c->c_data));
+        c->c_data[pd_ninstances].data = 0;
+        c->c_data[pd_ninstances].freefn = 0;
     }
     pd_ninstances++;
     pdinstance_renumber();
@@ -218,17 +257,24 @@ void pdinstance_free(t_pdinstance *x)
         pd_free((t_pd *)x->pd_templatelist);
     for (c = class_list; c; c = c->c_next)
     {
-        if(c->c_methods[instanceno])
+        if (c->c_methods[instanceno])
             freebytes(c->c_methods[instanceno],
-                      c->c_nmethod * sizeof(**c->c_methods));
-        c->c_methods[instanceno] = NULL;
+                c->c_nmethod * sizeof(**c->c_methods));
+        if (c->c_data[instanceno].freefn)
+            c->c_data[instanceno].freefn(c->c_data[instanceno].data);
         for (i = instanceno; i < pd_ninstances-1; i++)
+        {
             c->c_methods[i] = c->c_methods[i+1];
+            c->c_data[i] = c->c_data[i+1];
+        }
         c->c_methods = (t_methodentry **)t_resizebytes(c->c_methods,
             pd_ninstances * sizeof(*c->c_methods),
-            (pd_ninstances - 1) * sizeof(*c->c_methods));
+                (pd_ninstances - 1) * sizeof(*c->c_methods));
+        c->c_data = (t_class_data *)t_resizebytes(c->c_data,
+            pd_ninstances * sizeof(*c->c_data),
+                (pd_ninstances - 1) * sizeof(*c->c_data));
     }
-    for (i =0; i < SYMTABHASHSIZE; i++)
+    for (i = 0; i < SYMTABHASHSIZE; i++)
     {
         while ((s = x->pd_symhash[i]))
         {
@@ -432,10 +478,9 @@ static void pd_defaultlist(t_pd *x, t_symbol *s, int argc, t_atom *argv)
 
 extern void text_save(t_gobj *z, t_binbuf *b);
 
-t_class *class_new(t_symbol *s, t_newmethod newmethod, t_method freemethod,
-    size_t size, int flags, t_atomtype type1, ...)
+t_class *class_donew(t_symbol *s, t_newmethod newmethod, t_method freemethod,
+    size_t size, int flags, t_atomtype type1, va_list ap)
 {
-    va_list ap;
     t_atomtype vec[MAXPDARG+1], *vp = vec;
     int count = 0, i;
     t_class *c;
@@ -443,7 +488,6 @@ t_class *class_new(t_symbol *s, t_newmethod newmethod, t_method freemethod,
     if (!typeflag) typeflag = CLASS_PATCHABLE;
     *vp = type1;
 
-    va_start(ap, type1);
     while (*vp)
     {
         if (count == MAXPDARG)
@@ -460,10 +504,10 @@ t_class *class_new(t_symbol *s, t_newmethod newmethod, t_method freemethod,
         count++;
         *vp = va_arg(ap, t_atomtype);
     }
-    va_end(ap);
 
     if (pd_objectmaker && newmethod)
     {
+        t_symbol *class_loadsym = peek_loadsym();
             /* add a "new" method by the name specified by the object */
         class_addmethod(pd_objectmaker, (t_method)newmethod, s,
             vec[0], vec[1], vec[2], vec[3], vec[4], vec[5]);
@@ -511,15 +555,47 @@ t_class *class_new(t_symbol *s, t_newmethod newmethod, t_method freemethod,
         pd_ninstances * sizeof(*c->c_methods));
     for (i = 0; i < pd_ninstances; i++)
         c->c_methods[i] = t_getbytes(0);
+    c->c_data = (t_class_data *)t_getbytes(
+        pd_ninstances * sizeof(*c->c_data));
+    for (i = 0; i < pd_ninstances; i++)
+    {
+        c->c_data[i].data = 0;
+        c->c_data[i].freefn = 0;
+    }
     c->c_next = class_list;
     class_list = c;
 #else
     c->c_methods = t_getbytes(0);
+    c->c_data.data = 0;
+    c->c_data.freefn = 0;
 #endif
 #if 0       /* enable this if you want to see a list of all classes */
     post("class: %s", c->c_name->s_name);
 #endif
     return (c);
+}
+
+t_class *pd_class_new(t_symbol *s, t_newmethod newmethod, t_method freemethod,
+    size_t size, int flags, t_atomtype type1, ...)
+{
+    t_class *ret;
+    va_list ap;
+    va_start(ap, type1);
+    ret = class_donew(s, newmethod, freemethod, size, flags, type1, ap);
+    va_end(ap);
+    return (ret);
+}
+
+    /* traditional name: */
+t_class *class_new(t_symbol *s, t_newmethod newmethod, t_method freemethod,
+    size_t size, int flags, t_atomtype type1, ...)
+{
+    t_class *ret;
+    va_list ap;
+    va_start(ap, type1);
+    ret = class_donew(s, newmethod, freemethod, size, flags, type1, ap);
+    va_end(ap);
+    return (ret);
 }
 
 void class_free(t_class *c)
@@ -537,8 +613,21 @@ void class_free(t_class *c)
         prev->c_next = c->c_next;
     }
 #endif
+        /* call per-instance free function. */
+#ifdef PDINSTANCE
+    for (i = 0; i < pd_ninstances; i++)
+    {
+        if (c->c_data[i].freefn)
+            c->c_data[i].freefn(c->c_data[i].data);
+    }
+#else
+    if (c->c_data.freefn)
+        c->c_data.freefn(c->c_data.data);
+#endif
+        /* call global free function */
     if (c->c_classfreefn)
         c->c_classfreefn(c);
+        /* free methods */
 #ifdef PDINSTANCE
     for (i = 0; i < pd_ninstances; i++)
     {
@@ -547,6 +636,7 @@ void class_free(t_class *c)
         c->c_methods[i] = NULL;
     }
     freebytes(c->c_methods, pd_ninstances * sizeof(*c->c_methods));
+    freebytes(c->c_data, pd_ninstances * sizeof(*c->c_data));
 #else
     freebytes(c->c_methods, c->c_nmethod * sizeof(*c->c_methods));
 #endif
@@ -556,6 +646,26 @@ void class_free(t_class *c)
 void class_setfreefn(t_class *c, t_classfreefn fn)
 {
     c->c_classfreefn = fn;
+}
+
+void class_setinstancedata(t_class *c, void *data, t_classdatafn freefn)
+{
+#ifdef PDINSTANCE
+    c->c_data[pd_this->pd_instanceno].data = data;
+    c->c_data[pd_this->pd_instanceno].freefn = freefn;
+#else
+    c->c_data.data = data;
+    c->c_data.freefn = freefn;
+#endif
+}
+
+void *class_getinstancedata(t_class *c)
+{
+#ifdef PDINSTANCE
+    return c->c_data[pd_this->pd_instanceno].data;
+#else
+    return c->c_data.data;
+#endif
 }
 
 #ifdef PDINSTANCE
@@ -597,15 +707,17 @@ void class_addcreator(t_newmethod newmethod, t_symbol *s,
         vec[0], vec[1], vec[2], vec[3], vec[4], vec[5]);
 }
 
-void class_addmethod(t_class *c, t_method fn, t_symbol *sel,
-    t_atomtype arg1, ...)
+void class_doaddmethod(t_class *c, t_method fn, t_symbol *sel,
+    t_atomtype arg1, va_list ap)
 {
-    va_list ap;
     t_atomtype argtype = arg1;
     int nargs, i;
     if(!c)
         return;
-    va_start(ap, arg1);
+#ifdef VST_CLEANSER     /* temporary workaround; see m_pd.h */
+    vst_cleanser(&sel);
+#endif
+
         /* "signal" method specifies that we take audio signals but
         that we don't want automatic float to signal conversion.  This
         is obsolete; you should now use the CLASS_MAINSIGNALIN macro. */
@@ -673,9 +785,29 @@ phooey:
     bug("class_addmethod: %s_%s: bad argument types\n",
         (c->c_name)?(c->c_name->s_name):"<anon>", sel?(sel->s_name):"<nomethod>");
 done:
-    va_end(ap);
     return;
 }
+
+    /* traditional name */
+void class_addmethod(t_class *c, t_method fn, t_symbol *sel,
+    t_atomtype arg1, ...)
+{
+    va_list ap;
+    va_start(ap, arg1);
+    class_doaddmethod(c, fn, sel, arg1, ap);
+    va_end(ap);
+}
+
+    /* new name to avoid shared-lib name clashes */
+void pd_class_addmethod(t_class *c, t_method fn, t_symbol *sel,
+    t_atomtype arg1, ...)
+{
+    va_list ap;
+    va_start(ap, arg1);
+    class_doaddmethod(c, fn, sel, arg1, ap);
+    va_end(ap);
+}
+
 
     /* Instead of these, see the "class_addfloat", etc.,  macros in m_pd.h */
 void class_addbang(t_class *c, t_method fn)
@@ -895,7 +1027,7 @@ static t_symbol *addfileextent(t_symbol *s)
 }
 
 #define MAXOBJDEPTH 1000
-static int tryingalready;
+static PERTHREAD int tryingalready;
 
 void canvas_popabstraction(t_canvas *x);
 
@@ -917,16 +1049,18 @@ void new_anything(void *dummy, t_symbol *s, int argc, t_atom *argv)
       return;
     }
     pd_this->pd_newest = 0;
-    class_loadsym = s;
+    push_loadsym(s);
     pd_globallock();
     if (sys_load_lib(canvas_getcurrent(), s->s_name))
     {
         tryingalready++;
         typedmess(dummy, s, argc, argv);
         tryingalready--;
+        pop_loadsym();
+        pd_globalunlock();
         return;
     }
-    class_loadsym = 0;
+    pop_loadsym();
     pd_globalunlock();
 }
 

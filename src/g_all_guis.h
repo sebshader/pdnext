@@ -1,10 +1,11 @@
+#ifndef INCLUDED_G_ALL_GUIS_H_
+#define INCLUDED_G_ALL_GUIS_H_
 /* Copyright (c) 1997-1999 Miller Puckette.
 * For information on usage and redistribution, and for a DISCLAIMER OF ALL
 * WARRANTIES, see the file, "LICENSE.txt," in this distribution. */
 /* g_7_guis.h written by Thomas Musil (c) IEM KUG Graz Austria 2000-2001 */
 
-#ifndef __g_all_guis_h_
-
+#include "m_pd.h"
 #include "g_canvas.h"
 
 #define IEM_GUI_COLNR_WHITE          0
@@ -63,7 +64,7 @@
 
 #define IEM_VU_DEFAULTSIZE 4
 #define IEM_VU_LARGESMALL  2
-#define IEM_VU_MINSIZE     2
+#define IEM_VU_MINSIZE     1
 #define IEM_VU_MAXSIZE     25
 #define IEM_VU_STEPS       40
 
@@ -71,7 +72,7 @@
 #define IEM_VU_MAXDB  12.0
 #define IEM_VU_OFFSET 100.0
 
-#define IEM_RADIO_MAX 128
+#define IEM_RADIO_MAX 2048
 
 #define IEM_SYM_UNIQUE_SND  256
 #define IEM_SYM_UNIQUE_RCV  512
@@ -110,7 +111,7 @@ typedef enum {
     vertical = 1,
 } t_iem_orientation;
 
-#define IEMGUI_ZOOM(x) ((x)->x_gui.x_glist->gl_zoom)
+#define IEMGUI_ZOOM(x) (1)
 
 typedef struct _iem_fstyle_flags
 {
@@ -170,9 +171,9 @@ typedef struct _iemgui
     t_iem_fstyle_flags x_fsf;
     int                x_fontsize;
     t_iem_init_symargs x_isa;
-    int                x_fcol;
-    int                x_bcol;
-    int                x_lcol;
+    unsigned int       x_fcol;
+    unsigned int       x_bcol;
+    unsigned int       x_lcol;
     /* send/receive/label as used ($args expanded) */
     t_symbol           *x_snd;              /* send symbol */
     t_symbol           *x_rcv;              /* receive */
@@ -300,8 +301,8 @@ EXTERN void iemgui_select(t_gobj *z, t_glist *glist, int selected);
 EXTERN void iemgui_delete(t_gobj *z, t_glist *glist);
 EXTERN void iemgui_vis(t_gobj *z, t_glist *glist, int vis);
 EXTERN void iemgui_save(t_iemgui *iemgui, t_symbol **srl, t_symbol **bflcol);
-EXTERN void iemgui_zoom(t_iemgui *iemgui, t_floatarg zoom);
-EXTERN void iemgui_newzoom(t_iemgui *iemgui);
+PD_DEPRECATED EXTERN void iemgui_zoom(t_iemgui *iemgui, t_floatarg zoom); /* useless: zoom is now handled by GUI side */
+PD_DEPRECATED EXTERN void iemgui_newzoom(t_iemgui *iemgui); /* useless: zoom is now handled by GUI side */
 EXTERN void iemgui_properties(t_iemgui *iemgui, t_symbol **srl);
 EXTERN int iemgui_dialog(t_iemgui *iemgui, t_symbol **srl, int argc, t_atom *argv);
 EXTERN void iemgui_setdialogatoms(t_iemgui *iemgui, int argc, t_atom*argv);
@@ -352,6 +353,4 @@ void iemgui_new_dialog(void*x, t_iemgui*iemgui,
                        const char* mode_label0, const char* mode_label1,
                        int canloadbang, int steady, int number);
 
-
-#define __g_all_guis_h_
-#endif /* __g_all_guis_h_ */
+#endif /* INCLUDED_G_ALL_GUIS_H_ */

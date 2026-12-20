@@ -1,3 +1,5 @@
+#ifndef INCLUDED_G_CANVAS_H_
+#define INCLUDED_G_CANVAS_H_
 /* Copyright (c) 1997-1999 Miller Puckette.
 * For information on usage and redistribution, and for a DISCLAIMER OF ALL
 * WARRANTIES, see the file, "LICENSE.txt," in this distribution.  */
@@ -43,8 +45,7 @@ glist has its own window, even if miniaturized.
 /* NOTE: this file describes Pd implementation details which may change
 in future releases.  The public (stable) API is in m_pd.h. */
 
-#ifndef G_CANVAS_H
-#define G_CANVAS_H
+#include "m_pd.h"
 
 #if defined(_LANGUAGE_C_PLUS_PLUS) || defined(__cplusplus)
 extern "C" {
@@ -82,8 +83,8 @@ typedef void (*t_glistkeyfn)(void *z, t_symbol *keysym, t_floatarg key);
 EXTERN_STRUCT _rtext;
 #define t_rtext struct _rtext
 
-EXTERN_STRUCT _gtemplate;
-#define t_gtemplate struct _gtemplate
+EXTERN_STRUCT _pdstruct;
+#define t_pdstruct struct _pdstruct
 
 EXTERN_STRUCT _guiconnect;
 #define t_guiconnect struct _guiconnect
@@ -118,8 +119,8 @@ typedef struct _editor
     t_binbuf *e_deleted;            /* last stuff we deleted */
     t_guiconnect *e_guiconnect;     /* GUI connection for filtering messages */
     struct _glist *e_glist;         /* glist which owns this */
-    int e_xwas;                     /* xpos on last mousedown or motion event */
-    int e_ywas;                     /* ypos, similarly */
+    float e_xwas;                   /* xpos on last mousedown or motion event */
+    float e_ywas;                   /* ypos, similarly */
     int e_selectline_index1;        /* indices for the selected line if any */
     int e_selectline_outno;         /* (only valid if e_selectedline is set) */
     int e_selectline_index2;
@@ -129,9 +130,11 @@ typedef struct _editor
     unsigned int e_lastmoved: 1;    /* one if mouse has moved since click */
     unsigned int e_textdirty: 1;    /* one if e_textedfor has changed */
     unsigned int e_selectedline: 1; /* one if a line is selected */
-    t_clock *e_clock;               /* clock to filter GUI move messages */
-    int e_xnew;                     /* xpos for next move event */
-    int e_ynew;                     /* ypos, similarly */
+    unsigned int e_waittodrag: 1;   /* one if first move for a mouse drag */
+    float e_xnew;                   /* xpos for next move event */
+    float e_ynew;                   /* ypos, similarly */
+    unsigned char *e_pastebuffer;   /* array of characters to paste */
+    int e_npaste;                   /* number of chars to paste */
 } t_editor;
 
 #define MA_NONE    0    /* e_onmotion: do nothing on mouse motion */
@@ -175,7 +178,7 @@ struct _glist
     struct _glist *gl_owner;    /* parent glist, supercanvas, or 0 if none */
     int gl_pixwidth;            /* width in pixels (on parent, if a graph) */
     int gl_pixheight;
-    t_float gl_x1;                /* bounding rectangle in our own coordinates */
+    t_float gl_x1;              /* bounding rectangle in our own coordinates */
     t_float gl_y1;
     t_float gl_x2;
     t_float gl_y2;
@@ -207,10 +210,10 @@ struct _glist
     unsigned int gl_isdeleting:1;   /* we're inside glist_delete -- hack! */
     unsigned int gl_goprect:1;      /* draw rectangle for graph-on-parent */
     unsigned int gl_isgraph:1;      /* show as graph on parent */
-    unsigned int gl_hidetext:1;     /* hide object-name + args when doing graph on parent */
+    unsigned int gl_hidetext:1;     /* hide object-name + args when GO */
     unsigned int gl_private:1;      /* private flag used in x_scalar.c */
     unsigned int gl_isclone:1;      /* exists as part of a clone object */
-    int gl_zoom;                    /* zoom factor (integer zoom-in only) */
+    int gl_zoom;                    /* old-style zoom factor, kept for compatibility; always 1*/
     void *gl_privatedata;           /* private data */
 };
 
@@ -226,19 +229,21 @@ struct _glist
 
 typedef struct _dataslot
 {
-    int ds_type;
-    t_symbol *ds_name;
-    t_symbol *ds_arraytemplate;     /* filled in for arrays only */
+    int ds_type;                /* one of DT_FLOAT, etc. */
+    t_symbol *ds_name;          /* name of the data slot */
+    t_symbol *ds_arraytemplate; /* arrays only: template for elements */
+    t_float ds_default;         /* init value for floats or size for arrays */
 } t_dataslot;
 
 typedef struct _template
 {
     t_pd t_pdobj;               /* header */
-    struct _gtemplate *t_list;  /* list of "struct"/gtemplate objects */
+    struct _pdstruct *t_list;   /* list of "struct" objects with this name */
     t_symbol *t_sym;            /* name */
     int t_n;                    /* number of dataslots (fields) */
     t_dataslot *t_vec;          /* array of dataslots */
-    struct _template *t_next;
+    struct _template *t_next;   /* next in a list of all templates */
+    int t_inmenu;               /* add me to "put" menu */
 } t_template;
 
 struct _array
@@ -271,19 +276,35 @@ typedef struct _linetraverser
     int tr_nextoutno;
 } t_linetraverser;
 
-struct _instancecanvas
+struct _instancecanvas  /* per-instance stuff for canvases */
 {
-    struct _instanceeditor *i_editor;
+    struct _instanceeditor *i_editor;       /* more, semi-private stuff */
     struct _instancetemplate *i_template;
-    t_symbol *i_newfilename;
-    t_symbol *i_newdirectory;
-    int i_newargc;
+    t_symbol *i_newfilename;                /* name of file being read */
+    t_symbol *i_newdirectory;               /* its directory */
+    int i_newargc;                          /* creation args for new canvas */
     t_atom *i_newargv;
-    t_glist *i_reloadingabstraction;
-    int i_dspstate;
-    int i_dollarzero;
-    t_float i_graph_lastxpix, i_graph_lastypix;
+    t_glist *i_reloadingabstraction;        /* abstrction we're reloading */
+    int i_dspstate;                         /* whether DSP is running */
+    int i_dollarzero;                       /* counter for $0 */
+    t_float i_graph_lastxpix, i_graph_lastypix;       /* state for dragging */
+    unsigned int i_foregroundcolor, i_backgroundcolor;  /* color of fg & bg */
+    unsigned int i_selectcolor, i_gopcolor;             /* ...selection and GOP */
 };
+
+    /* a color for a role, as sent to the GUI: "@role #rrggbb".  The GUI uses
+    the color of the role if there is one in ::pd_colors (see
+    ::pdtk_canvas::get_color), else the color given here (-1: none, i.e. no
+    fill).  This writes it to a buffer of yours; make the buffer
+    COLORARG_LEN("role") bytes (the role must be a string literal for that),
+    or COLORARG_LEN2("a", "b") if you choose between two.  For a color that
+    is not a role, just send the number (with the "k" format of pdgui_vmess).
+    */
+#define COLORARG_LEN(role) (sizeof("@" role " #rrggbb"))
+#define COLORARG_LEN2(a, b) \
+    (COLORARG_LEN(a) > COLORARG_LEN(b) ? COLORARG_LEN(a) : COLORARG_LEN(b))
+const char *canvas_colorarg(char *buf, size_t size, const char *role,
+    unsigned int color);
 
 void g_editor_newpdinstance(void);
 void g_template_newpdinstance(void);
@@ -291,8 +312,6 @@ void g_editor_freepdinstance(void);
 void g_template_freepdinstance(void);
 
 #define THISGUI (pd_this->pd_gui)
-#define EDITOR (pd_this->pd_gui->i_editor)
-#define TEMPLATE (pd_this->pd_gui->i_template)
 
 /* function types used to define graphical behavior for gobjs, a bit like X
 widgets.  We don't use Pd methods because Pd's typechecking can't specify the
@@ -339,7 +358,7 @@ doesn't work on array elements... LATER reconsider this */
 
         /* bounding rectangle: */
 typedef void (*t_parentgetrectfn)(t_gobj *x, struct _glist *glist,
-    t_word *data, t_template *tmpl, t_float basex, t_float basey,
+    t_word *data, t_template *tmpl, t_scalar *sc, t_float basex, t_float basey,
     int *x1, int *y1, int *x2, int *y2);
         /* displace it */
 typedef void (*t_parentdisplacefn)(t_gobj *x, struct _glist *glist,
@@ -355,8 +374,8 @@ typedef void (*t_parentactivatefn)(t_gobj *x, struct _glist *glist,
     int state);
         /*  making visible or invisible */
 typedef void (*t_parentvisfn)(t_gobj *x, struct _glist *glist,
-    t_word *data, t_template *tmpl, t_float basex, t_float basey,
-    int flag);
+    t_word *data, t_template *tmpl, t_scalar *sc,
+    t_float basex, t_float basey, int flag);
         /*  field a mouse click */
 typedef int (*t_parentclickfn)(t_gobj *x, struct _glist *glist,
     t_word *data, t_template *tmpl, t_scalar *sc, t_array *ap,
@@ -416,6 +435,7 @@ EXTERN void glist_select(t_glist *x, t_gobj *y);
 EXTERN void glist_deselect(t_glist *x, t_gobj *y);
 EXTERN void glist_noselect(t_glist *x);
 EXTERN void glist_selectall(t_glist *x);
+EXTERN void glist_update_selection(t_glist *x, const char *tag, int state);
 EXTERN void glist_delete(t_glist *x, t_gobj *y);
 EXTERN void glist_retext(t_glist *x, t_text *y);
 EXTERN void glist_grab(t_glist *x, t_gobj *y, t_glistmotionfn motionfn,
@@ -426,7 +446,7 @@ EXTERN t_glist *glist_findgraph(t_glist *x);
 EXTERN int glist_getfont(t_glist *x);
 EXTERN int glist_fontwidth(t_glist *x);
 EXTERN int glist_fontheight(t_glist *x);
-EXTERN int glist_getzoom(t_glist *x);
+EXTERN int glist_getzoom(t_glist *x);  /* useless: zoom is now managed by GUI */
 EXTERN void glist_sort(t_glist *canvas);
 EXTERN void glist_read(t_glist *x, t_symbol *filename, t_symbol *format);
 EXTERN void glist_mergefile(t_glist *x, t_symbol *filename, t_symbol *format);
@@ -456,10 +476,13 @@ EXTERN void canvas_destroy_editor(t_glist *x);
 void canvas_deletelinesforio(t_canvas *x, t_text *text,
     t_inlet *inp, t_outlet *outp);
 
+t_rtext *glist_textedfor(t_glist *gl);
+void glist_settexted(t_glist *gl, t_rtext *x);
+
 /* -------------------- functions on texts ------------------------- */
 EXTERN void text_setto(t_text *x, t_glist *glist, const char *buf, int bufsize);
 EXTERN void text_drawborder(t_text *x, t_glist *glist, const char *tag,
-    int width, int height, int firsttime);
+    int firsttime);
 EXTERN void text_eraseborder(t_text *x, t_glist *glist, const char *tag);
 EXTERN int text_xpix(t_text *x, t_glist *glist);
 EXTERN int text_ypix(t_text *x, t_glist *glist);
@@ -471,11 +494,11 @@ extern const t_widgetbehavior text_widgetbehavior;
 #define RTEXT_DBL 3
 #define RTEXT_SHIFT 4
 
-EXTERN t_rtext *rtext_new(t_glist *glist, t_text *who);
-EXTERN t_rtext *glist_findrtext(t_glist *gl, t_text *who);
+EXTERN t_rtext *glist_getrtext(t_glist *gl, t_text *who, int really);
+EXTERN t_rtext *glist_getforscalar(t_glist *gl, t_scalar *sc, t_word *words,
+    t_gobj *drawtext);
 EXTERN void rtext_draw(t_rtext *x);
 EXTERN void rtext_erase(t_rtext *x);
-EXTERN int rtext_height(t_rtext *x);
 EXTERN void rtext_displace(t_rtext *x, int dx, int dy);
 EXTERN void rtext_select(t_rtext *x, int state);
 EXTERN void rtext_activate(t_rtext *x, int state);
@@ -483,11 +506,18 @@ EXTERN void rtext_free(t_rtext *x);
 EXTERN void rtext_key(t_rtext *x, int n, t_symbol *s);
 EXTERN void rtext_mouse(t_rtext *x, int xval, int yval, int flag);
 EXTERN void rtext_retext(t_rtext *x);
-EXTERN int rtext_width(t_rtext *x);
 EXTERN const char *rtext_gettag(t_rtext *x);
 EXTERN void rtext_gettext(t_rtext *x, char **buf, int *bufsize);
 EXTERN void rtext_getseltext(t_rtext *x, char **buf, int *bufsize);
-EXTERN t_text *rtext_getowner(t_rtext *x);
+EXTERN t_glist *rtext_getglist(t_rtext *x);
+EXTERN void rtext_unmouse(t_rtext *x);
+EXTERN void rtext_untype(t_rtext *x);
+EXTERN void rtext_getrect(t_rtext *x, int *x1p, int *y1p, int *x2p, int *y2p);
+EXTERN void rtext_retextforscalar(t_rtext *x, char *buf, int len,
+    int xpix, int ypix);
+t_rtext *rtext_findhit(t_glist *gl, int xpix, int ypix,
+    t_text **text, t_scalar **scalar, t_word **words, t_gobj **drawtext);
+void glist_clearrtexts(t_glist *x);
 
 /* -------------------- functions on canvases ------------------------ */
 EXTERN t_class *canvas_class;
@@ -528,7 +558,7 @@ EXTERN t_canvasenvironment *canvas_getenv(const t_canvas *x);
 EXTERN void canvas_rename(t_canvas *x, t_symbol *s, t_symbol *dir);
 EXTERN void canvas_loadbang(t_canvas *x);
 EXTERN int canvas_hitbox(t_canvas *x, t_gobj *y, int xpos, int ypos,
-    int *x1p, int *y1p, int *x2p, int *y2p);
+    int *x1p, int *y1p, int *x2p, int *y2p, int extrapix);
 EXTERN int canvas_setdeleting(t_canvas *x, int flag);
 
 #define LB_LOAD 0       /* "loadbang" actions - 0 for original meaning */
@@ -561,6 +591,15 @@ EXTERN int canvas_path_iterate(const t_canvas *x, t_canvas_path_iterator fun,
 /* check string for untitled canvas filename prefix */
 #define UNTITLED_STRNCMP(s) strncmp(s, "PDUNTITLED", 10)
 
+    /* utility function required for template management.
+        if the atom is a symbol, return it.
+        if the atom is a dollar symbol:
+          if canvas is not null, return the realized symbol
+          otherwise return the unchanged symbol.
+        if the atom is something else, return &s_symbol.
+    */
+EXTERN t_symbol *canvas_getsymbol_realized(t_canvas *canvas, const t_atom *a);
+
 /* ---- functions on canvasses as objects  --------------------- */
 
 EXTERN void linetraverser_start(t_linetraverser *t, t_canvas *x);
@@ -578,7 +617,8 @@ EXTERN t_template *garray_template(t_garray *x);
 
 EXTERN t_garray *graph_array(t_glist *gl, t_symbol *s, t_symbol *tmpl,
     t_floatarg f, t_floatarg flags);
-EXTERN t_array *array_new(t_symbol *templatesym, t_gpointer *parent);
+EXTERN t_array *array_new(t_symbol *templatesym, int length,
+    t_gpointer *parent);
 EXTERN void array_resize(t_array *x, int n);
 EXTERN void array_free(t_array *x);
 EXTERN void array_redraw(t_array *a, t_glist *glist);
@@ -592,17 +632,26 @@ EXTERN void gpointer_setarray(t_gpointer *gp, t_array *array, t_word *w);
 
 /* --------------------- scalars ------------------------- */
 EXTERN void word_init(t_word *wp, t_template *tmpl, t_gpointer *gp);
+EXTERN void word_initvec(t_word *wp, t_template *tmpl, t_gpointer *gp, long n);
 EXTERN void word_restore(t_word *wp, t_template *tmpl,
     int argc, t_atom *argv);
 EXTERN t_scalar *scalar_new(t_glist *owner,
     t_symbol *templatesym);
 EXTERN void word_free(t_word *wp, t_template *tmpl);
+EXTERN void word_freevec(t_word *wp, t_template *tmpl, long n);
 EXTERN void scalar_getbasexy(t_scalar *x, t_float *basex, t_float *basey);
 EXTERN void scalar_redraw(t_scalar *x, t_glist *glist);
 EXTERN void canvas_writescalar(t_symbol *templatesym, t_word *w, t_binbuf *b,
     int amarrayelement);
 EXTERN int canvas_readscalar(t_glist *x, int natoms, t_atom *vec,
     int *p_nextmsg, int selectit);
+EXTERN int scalar_click(t_gobj *z, struct _glist *owner,
+    int xpix, int ypix, int shift, int alt, int dbl, int doit);
+EXTERN void scalar_notifynew(t_scalar *x, t_glist *gl, int loadbang);
+int scalar_doclick(t_word *data, t_template *pdtemplate, t_scalar *sc,
+    t_array *ap, struct _glist *owner,
+    t_float xloc, t_float yloc, int xpix, int ypix,
+    int shift, int alt, int dbl, int doit);
 
 /* ------helper routines for "garrays" and "plots" -------------- */
 EXTERN void array_getcoordinate(t_glist *glist,
@@ -631,8 +680,11 @@ EXTERN t_symbol *template_getsymbol(t_template *x, t_symbol *fieldname,
     t_word *wp, int loud);
 EXTERN void template_setsymbol(t_template *x, t_symbol *fieldname,
     t_word *wp, t_symbol *s, int loud);
+void template_notifyforscalar(t_template *x, t_glist *owner,
+    t_scalar *sc, t_symbol *s, int argc, t_atom *argv);
 
-EXTERN t_template *gtemplate_get(t_gtemplate *x);
+EXTERN t_template *gtemplate_get(t_pdstruct *x);
+EXTERN t_template *glist_findtemplate(t_glist *gl);
 EXTERN t_template *template_findbyname(t_symbol *s);
 EXTERN t_canvas *template_findcanvas(t_template *tmpl);
 EXTERN void template_notify(t_template *tmpl,
@@ -644,6 +696,12 @@ EXTERN void fielddesc_setcoord(t_fielddesc *f, t_template *tmpl,
     t_word *wp, t_float pix, int loud);
 EXTERN t_float fielddesc_cvttocoord(t_fielddesc *f, t_float val);
 EXTERN t_float fielddesc_cvtfromcoord(t_fielddesc *f, t_float coord);
+
+EXTERN int drawtext_gettype(t_gobj *z, t_template *pdtemplate, int *onsetp);
+EXTERN t_template *drawtext_gettemplate(t_gobj *z);
+EXTERN void drawtext_doclick(t_gobj *z, int xpix, int ypix, int shiftmod,
+    int altmod, int doubleclick, t_rtext *rtext, t_scalar *hitscalar,
+        int runmode);
 
 
 /* ----------------------- guiconnects, g_guiconnect.c --------- */
@@ -667,4 +725,4 @@ EXTERN void signal_makereusable(t_signal *sig);
 }
 #endif
 
-#endif // G_CANVAS_H
+#endif // INCLUDED_G_CANVAS_H_

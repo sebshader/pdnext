@@ -104,12 +104,11 @@ proc ::dialog_array::pdtk_array_listview_fillpage {arrayName} {
             # listbox (much simpler)
             set topItem [expr [lindex [$lb yview] 0] * [$lb size]]
         }
-        set cmd "$::dialog_array::listview_id($arrayName) \
-               arrayviewlistfillpage \
-               $::dialog_array::listview_page($arrayName) \
-               $topItem"
-
-        pdsend $cmd
+        set cmd [list $::dialog_array::listview_id($arrayName) \
+                     arrayviewlistfillpage \
+                     $::dialog_array::listview_page($arrayName) \
+                     $topItem]
+        pdsend ${cmd}
     }
 }
 
@@ -225,7 +224,7 @@ proc ::dialog_array::listview_edit+paste {arrayName startIndex data} {
         lappend values $value
     }
     if { $values ne {} } {
-        pdsend "$::dialog_array::listview_id($arrayName) $offset $values"
+        pdsend [concat $::dialog_array::listview_id($arrayName) $offset $values]
         pdtk_array_listview_fillpage $arrayName
     }
 }
@@ -343,23 +342,23 @@ proc ::dialog_array::pdtk_array_listview_closeWindow {arrayName} {
 
 proc ::dialog_array::listview_close {mytoplevel arrayName} {
     pdtk_array_listview_closeWindow $arrayName
-    pdsend "$mytoplevel arrayviewclose"
+    pdsend [list $mytoplevel arrayviewclose]
 }
 
 proc ::dialog_array::apply {mytoplevel} {
-    pdsend "$mytoplevel arraydialog \
-            [::dialog_gatom::escape [$mytoplevel.array.name.entry get]] \
-            [$mytoplevel.array.size.entry get] \
-            [expr $::dialog_array::saveme_button($mytoplevel) + (2 * $::dialog_array::drawas_button($mytoplevel))] \
-            $::dialog_array::otherflag_button($mytoplevel)"
+    pdsend [concat $mytoplevel arraydialog \
+                [::dialog_gatom::escape [$mytoplevel.array.name.entry get]] \
+                [$mytoplevel.array.size.entry get] \
+                [expr $::dialog_array::saveme_button($mytoplevel) + (2 * $::dialog_array::drawas_button($mytoplevel))] \
+                $::dialog_array::otherflag_button($mytoplevel) ]
 }
 
 proc ::dialog_array::openlistview {mytoplevel} {
-    pdsend "$mytoplevel arrayviewlistnew"
+    pdsend [list $mytoplevel arrayviewlistnew]
 }
 
 proc ::dialog_array::cancel {mytoplevel} {
-    pdsend "$mytoplevel cancel"
+    pdsend [list $mytoplevel cancel]
 }
 
 proc ::dialog_array::ok {mytoplevel} {
@@ -369,8 +368,7 @@ proc ::dialog_array::ok {mytoplevel} {
 
 proc ::dialog_array::pdtk_array_dialog {mytoplevel name size flags newone} {
     if {[winfo exists $mytoplevel]} {
-        wm deiconify $mytoplevel
-        raise $mytoplevel
+        ::pdgui::raisewindow ${mytoplevel}
         focus $mytoplevel
     } else {
         create_dialog $mytoplevel $newone
@@ -394,7 +392,7 @@ proc ::dialog_array::create_dialog {mytoplevel newone} {
     wm group $mytoplevel .
     wm resizable $mytoplevel 0 0
     wm transient $mytoplevel $::focused_window
-    $mytoplevel configure -menu $::dialog_menubar
+    ::pd_menus::menubar_for_dialog $mytoplevel
     $mytoplevel configure -padx 0 -pady 0
     ::pd_bindings::dialog_bindings $mytoplevel "array"
 

@@ -7,18 +7,18 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pure Data 0.53.0\n"
 "Report-Msgid-Bugs-To: pd-dev@iem.at\n"
-"POT-Creation-Date: 2024-08-28 18:42+0200\n"
-"PO-Revision-Date: 2024-07-08 17:41+0200\n"
-"Last-Translator: umläute <dev@umlaeute.mur.at>\n"
+"POT-Creation-Date: 2026-09-03 18:02+0200\n"
+"PO-Revision-Date: 2025-08-01 09:02+0000\n"
+"Last-Translator: Alex Nadzharov <anadjarov@gmail.com>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/pure-data/pure-"
 "data/uk/>\n"
 "Language: uk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
-"X-Generator: Poedit 3.4.4\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"X-Generator: Weblate 5.13-dev\n"
 
 msgid "linear"
 msgstr "лінійний"
@@ -133,6 +133,9 @@ msgstr "Медіа"
 msgid "Window"
 msgstr "Вікно"
 
+msgid "Tools"
+msgstr ""
+
 msgid "Help"
 msgstr "Допомога"
 
@@ -218,6 +221,10 @@ msgstr "Вихідні пристрої"
 msgid "Use Multiple Devices"
 msgstr "Використовувати декілька пристроїв"
 
+#, fuzzy
+msgid "Rescan Devices"
+msgstr "Пристрої вводу"
+
 msgid "Audio System"
 msgstr ""
 
@@ -250,6 +257,56 @@ msgstr "Аудіо налаштування"
 
 msgid "Save All Settings"
 msgstr "Зберегти всі налаштування"
+
+#, tcl-format
+msgid "Shortcut#%d"
+msgstr ""
+
+msgid ""
+"To edit a keyboard shortcut, double-click on the corresponding event (or "
+"shortcut) and type a new accelerator.\n"
+"Use right-click for a context-menu to remove shortcuts."
+msgstr ""
+
+msgid ""
+"Allow single-character shortcuts.\n"
+"DANGER: this can seriously impact the patching workflow."
+msgstr ""
+
+#, fuzzy
+msgid "Search shortcuts:"
+msgstr "Результати пошуку"
+
+msgid "Event"
+msgstr ""
+
+msgid "Reset to previous state"
+msgstr ""
+
+msgid "Reset to defaults"
+msgstr ""
+
+msgid "Edit shortcut"
+msgstr ""
+
+msgid "Delete shortcut"
+msgstr ""
+
+msgid "Add shortcut"
+msgstr ""
+
+msgid "Delete shortcuts"
+msgstr ""
+
+msgid "Shortcut in use!"
+msgstr ""
+
+#, tcl-format
+msgid "The shortcut '%1$s' is already used for the '%2$s' event."
+msgstr ""
+
+msgid "Please remove the old shortcut before assigning it to a new event."
+msgstr ""
 
 #, fuzzy
 msgid "WARNING: unknown graphme flags received in pdtk_canvas_dialog"
@@ -292,6 +349,9 @@ msgstr "Відступ:"
 
 msgid "Y range: from"
 msgstr "Діапазон значень Y: від"
+
+msgid "Object:"
+msgstr "Об'єкт:"
 
 #, fuzzy
 msgid "Data Properties"
@@ -587,9 +647,6 @@ msgstr "Редагувати існуючий шлях [%s]"
 msgid "Patch Windows"
 msgstr "Вікно Pd"
 
-msgid "Zoom New Windows"
-msgstr "Розгорнути нові вікна"
-
 #, fuzzy
 msgid "GUI Settings"
 msgstr "віддалені налаштування GUI"
@@ -620,13 +677,15 @@ msgstr "Налаштування"
 msgid "audio preferences"
 msgstr "Налаштування"
 
-#, fuzzy
 msgid "MIDI preferences"
-msgstr "Налаштування"
+msgstr "Налаштування MIDI"
 
 #, fuzzy
 msgid "deken preferences"
 msgstr "Налаштування %s Deken"
+
+msgid "keyboard shortcuts"
+msgstr ""
 
 #, fuzzy
 msgid "misc preferences"
@@ -724,6 +783,10 @@ msgid "using font: %1$s %2$s"
 msgstr "використовується шрифт: %1$s %2$s"
 
 #, tcl-format
+msgid "Ignoring non-existant plugin '%s'"
+msgstr ""
+
+#, tcl-format
 msgid "'%1$s' already loaded, ignoring: '%2$s'"
 msgstr "%1$s' вже завантажено, ігнорується: '%2$s'"
 
@@ -748,11 +811,15 @@ msgid "Failed to find plugins in %s ...skipping!"
 msgstr "Неможливо знайти плагіни в %s ...пропущено!"
 
 msgid "Pd startup failure"
-msgstr ""
+msgstr "Збій запуску Pd"
 
 #, fuzzy
 msgid "Failed to start Pd-core"
 msgstr "Неможливо встановити %s!"
+
+#, tcl-format
+msgid "Default zoom level: %d%%"
+msgstr ""
 
 msgid "(Tcl) MISSING CLOSE-BRACE '}': "
 msgstr ""
@@ -866,11 +933,29 @@ msgstr "Неможливо видалити тимчасовий файл '%s'"
 msgid "Unable to rename downloaded file to '%s'"
 msgstr "Неможливо перейменувати завантажений файл на '%s'"
 
+msgid "~"
+msgstr "~"
+
+#, fuzzy
+msgid "Search URLs:"
+msgstr "Результати пошуку"
+
+#, fuzzy
+msgid "Additional search URLs"
+msgstr "Додано %s у шляху для пошуку"
+
+msgid "Ephemeral search URLs"
+msgstr ""
+
 msgid "Create"
 msgstr "Створити"
 
 msgid "Check"
 msgstr "Перевірити"
+
+#, fuzzy
+msgid "Deken Installation Target"
+msgstr "Встановлення завершилося невдачею!"
 
 msgid "Installation options:"
 msgstr "Опції встановлення:"
@@ -890,6 +975,17 @@ msgstr "Зберігати файли пакета після інсталяці
 
 msgid "Add newly installed libraries to Pd's search path"
 msgstr "Додати нові бібліотеки в шлях пошуку Pd"
+
+#, fuzzy
+msgid "- Always add to search path"
+msgstr "Додано %s у шляху для пошуку"
+
+#, fuzzy
+msgid "- Never add to search path"
+msgstr "Неможливо додати %s до шляхів пошуку"
+
+msgid "- Prompt before adding"
+msgstr ""
 
 msgid "Platform settings:"
 msgstr "Налаштування платформи:"
@@ -941,6 +1037,19 @@ msgstr "Файли TAR"
 
 msgid "All Files"
 msgstr "Усі файли"
+
+#, tcl-format
+msgid "Installing incompatible architecture of '%s'."
+msgstr ""
+
+msgid "Replacing library with incompatible architecture!"
+msgstr ""
+
+#, tcl-format
+msgid ""
+"Do you want to replace the library '%1$s' in '%2$s' with a version that is "
+"incompatible with your computer?"
+msgstr ""
 
 #, tcl-format
 msgid "Uninstalling previous installation of '%s'"
@@ -1015,11 +1124,18 @@ msgstr "Встановлення"
 msgid "%s%% of download completed"
 msgstr "завершено %s%% завантаження"
 
-msgid "Enter an exact library or object name."
+#, fuzzy
+msgid "Enter a library or object name."
 msgstr "Введіть точну назву бібліотеки або об'єкта."
 
 msgid "e.g. 'freeverb~'"
 msgstr "наприклад, 'freeverb~'"
+
+msgid "By default this will find anything that contains the search word(s)."
+msgstr ""
+
+msgid "If you enable 'exact search' mode, only exact matches are considered."
+msgstr ""
 
 msgid "Use the '*' wildcard to match any number of characters."
 msgstr "Використовуйте '*' для позначення будь-якої кількості символів."
@@ -1067,6 +1183,9 @@ msgstr "і те і інше"
 msgid "translations"
 msgstr "переклади"
 
+msgid "exact search"
+msgstr ""
+
 msgid "Only install externals uploaded by people you trust."
 msgstr ""
 "Встановлюйте зовнішні об'єкти лише тоді, коли ви довіряєте людям, які їх "
@@ -1095,6 +1214,10 @@ msgstr "Результати пошуку"
 
 msgid "Log"
 msgstr "Журнал"
+
+#, fuzzy
+msgid "Searching for all packages..."
+msgstr "Пошук \"%s\"..."
 
 #, tcl-format
 msgid "Searching for \"%s\"..."
@@ -1137,12 +1260,12 @@ msgstr "Скасування установки '%s': Не вказано пап
 msgid "Installing to non-existent directory failed"
 msgstr "Встановлення в неіснуючу папку завершилося невдало"
 
+msgid "Directory does not exist!"
+msgstr "Папки немає!"
+
 #, tcl-format
 msgid "Unable to install to '%s'"
 msgstr "Неможливо встановити '%s'"
-
-msgid "Directory does not exist!"
-msgstr "Папки немає!"
 
 msgid "Directory is not writable!"
 msgstr "Папка недоступна для запису!"
@@ -1182,6 +1305,14 @@ msgstr "[deken] deken-plugin.tcl (Pd externals search) завантажений 
 #, tcl-format
 msgid "[deken] Platform detected: %s"
 msgstr "[deken] Виявлено платформу: %s"
+
+#, tcl-format
+msgid "Could not find a menu for adding '%s'"
+msgstr ""
+
+#, fuzzy, tcl-format
+msgid "Downgrading %1$s to %2$s"
+msgstr "Завантаження '%s'"
 
 #, tcl-format
 msgid "Searching on %s..."
@@ -1294,7 +1425,7 @@ msgid "Couldn't create preferences \"%1$s\" in %2$s"
 msgstr "Неможливо створити властивості %1$s у %2$s"
 
 msgid "The language can only be set during startup."
-msgstr ""
+msgstr "Мову можна встановити лише під час запуску."
 
 msgid "Afar"
 msgstr "Афарська"
@@ -1414,10 +1545,10 @@ msgid "English (Canada)"
 msgstr "Англійська (Канада)"
 
 msgid "English (UK)"
-msgstr ""
+msgstr "Англійська (Велика Британія)"
 
 msgid "English (USA)"
-msgstr ""
+msgstr "Англійська (США)"
 
 msgid "Esperanto"
 msgstr "Есперанто"
@@ -1669,7 +1800,7 @@ msgid "Ossetian"
 msgstr "Осетинська"
 
 msgid "Panjabi"
-msgstr ""
+msgstr "Панджабі"
 
 msgid "Pali"
 msgstr "Палі"
@@ -1837,7 +1968,7 @@ msgid "Zhuang"
 msgstr "Чуанг"
 
 msgid "Chinese (Traditional)"
-msgstr ""
+msgstr "Китайська (традиційна)"
 
 msgid "Zulu"
 msgstr "Зулуська"
@@ -1853,6 +1984,16 @@ msgstr "Платформа за замовчуванням: %s"
 msgid "Print..."
 msgstr "Друк..."
 
+msgid "single precision"
+msgstr ""
+
+msgid "double precision"
+msgstr ""
+
+#, tcl-format
+msgid "%dbit-floats"
+msgstr ""
+
 #, tcl-format
 msgid "ignoring '%s': doesn't exist"
 msgstr "ігнорується '%s': немає"
@@ -1864,23 +2005,41 @@ msgstr "Про Pd"
 msgid "couldn't read \"%s\" document"
 msgstr "неможливо прочитати документ \"%s\""
 
+msgid "New"
+msgstr "Новий"
+
+msgid "Open"
+msgstr "Відкрити"
+
+msgid "Open Recent"
+msgstr "Відкрити недавні"
+
 msgid "Save"
 msgstr "Зберегти"
 
 msgid "Save As..."
 msgstr "Зберегти як..."
 
+msgid "Quit"
+msgstr "Вийти"
+
+msgid "Undo"
+msgstr "Режим редагування"
+
+msgid "Redo"
+msgstr "Повторити"
+
+msgid "Cut"
+msgstr "Вирізати"
+
 msgid "Paste Replace"
 msgstr "Вставка із заміною"
 
+msgid "Select All"
+msgstr "Обрати все"
+
 msgid "Duplicate"
 msgstr "Зробити копію"
-
-msgid "Zoom In"
-msgstr "Масштаб: наблизити"
-
-msgid "Zoom Out"
-msgstr "Масштаб: видалитись"
 
 msgid "Tidy Up"
 msgstr "Привести до ладу"
@@ -1891,32 +2050,21 @@ msgstr "(Від) з'єднати вибрані об'єкти"
 msgid "Triggerize"
 msgstr "Додати вимикачі"
 
-msgid "Edit Mode"
-msgstr "Режим редагування"
+msgid "Zoom In"
+msgstr "Масштаб: наблизити"
 
-msgid "Undo"
-msgstr "Режим редагування"
+msgid "Zoom Out"
+msgstr "Масштаб: видалитись"
 
-msgid "Redo"
-msgstr "Повторити"
-
-msgid "New"
-msgstr "Новий"
-
-msgid "Open"
-msgstr "Відкрити"
-
-msgid "Message..."
-msgstr "Повідомлення..."
-
-msgid "Cut"
-msgstr "Вирізати"
-
-msgid "Select All"
-msgstr "Обрати все"
+#, fuzzy
+msgid "Reset Zoom"
+msgstr "Скидання"
 
 msgid "Clear Console"
 msgstr "Очистити консоль"
+
+msgid "Edit Mode"
+msgstr "Режим редагування"
 
 msgid "Object"
 msgstr "Об'єкт"
@@ -1935,6 +2083,10 @@ msgstr "Символ"
 
 msgid "Comment"
 msgstr "Коментар"
+
+#, fuzzy
+msgid "Scalar"
+msgstr "Масштаб"
 
 msgid "Graph"
 msgstr "Граф (субпатч)"
@@ -1956,10 +2108,6 @@ msgstr "DSP вимкнено"
 
 msgid "Test Audio and MIDI..."
 msgstr "тест аудіо i MIDI..."
-
-#, fuzzy
-msgid "Load Meter"
-msgstr "Вимірник завантаження"
 
 msgid "Audio Settings..."
 msgstr "Налаштування звуку..."
@@ -1983,8 +2131,18 @@ msgstr "Наступне вікно"
 msgid "Previous Window"
 msgstr "Попереднє вікно"
 
+msgid "Close subwindows"
+msgstr "Закрити підвікна"
+
 msgid "Parent Window"
 msgstr "Батьківське вікно"
+
+#, fuzzy
+msgid "Load Meter"
+msgstr "Вимірник завантаження"
+
+msgid "Message..."
+msgstr "Повідомлення..."
 
 msgid "HTML Manual..."
 msgstr "Підручник HTML..."
@@ -2004,8 +2162,9 @@ msgstr "Перевірити оновлення"
 msgid "Report a bug"
 msgstr "Сповістити про помилку"
 
-msgid "Clear Menu"
-msgstr "Очистити меню"
+#, fuzzy
+msgid "Clear Recent Files"
+msgstr "Текстові файли Max"
 
 msgid ""
 "Delete all preferences?\n"
@@ -2040,18 +2199,16 @@ msgstr "Забути все..."
 msgid "Tabbed preferences"
 msgstr "Налаштування"
 
-msgid "Open Recent"
-msgstr "Відкрити недавні"
-
-msgid "Quit"
-msgstr "Вийти"
-
 #, tcl-format
 msgid "Do you want to save the changes you made in '%s'?"
 msgstr "Ви хочете зберегти зміни в %s?"
 
 msgid "Properties"
 msgstr "Властивості"
+
+#, fuzzy
+msgid "edit mode"
+msgstr "Режим редагування"
 
 #, tcl-format
 msgid "Accept changes to '%s'?"
@@ -2061,6 +2218,8 @@ msgid ""
 "Accepting will update the contents in the associated object. You still have "
 "to save the patch to make the changes persistent."
 msgstr ""
+"Прийняття оновить вміст пов'язаного об'єкта. Вам все одно потрібно зберегти "
+"патч, щоб зміни були постійними."
 
 #, tcl-format
 msgid "dropped %d lines from the Pd window"
@@ -2075,6 +2234,10 @@ msgstr "Аудіо включено"
 
 msgid "Audio off"
 msgstr "Аудіо вимкнено"
+
+#, fuzzy
+msgid "Find source"
+msgstr "Знайти останню помилку"
 
 msgid "Pd"
 msgstr "Pd"
@@ -2126,6 +2289,12 @@ msgstr "Видалити"
 #, tcl-format
 msgid "ignoring '%s': doesn't look like a Pd file"
 msgstr "ігнорується '%s': неможливо розпізнати файл Pd"
+
+#~ msgid "Zoom New Windows"
+#~ msgstr "Розгорнути нові вікна"
+
+#~ msgid "Clear Menu"
+#~ msgstr "Очистити меню"
 
 #~ msgid "(Tcl) MISSING CLOSE-BRACKET ']': "
 #~ msgstr ""

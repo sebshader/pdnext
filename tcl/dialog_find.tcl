@@ -84,7 +84,7 @@ proc ::dialog_find::ok {mytoplevel} {
         if {$findstring eq $previous_findstring \
                 && $wholeword_button == $previous_wholeword_button \
                     && !$window_changed} {
-            pdsend "$find_in_window findagain"
+            pdsend [list $find_in_window findagain]
         } else {
             pdsend [concat $find_in_window find [pdtk_encodedialog $findstring] \
                         $wholeword_button]
@@ -182,12 +182,11 @@ proc ::dialog_find::pdtk_showfindresult {mytoplevel success which total} {
 # the find panel is opened from the menu and key bindings
 proc ::dialog_find::open_find_dialog {mytoplevel} {
     if {[winfo exists .find]} {
-        wm deiconify .find
         ::dialog_find::set_window_to_search $mytoplevel
     } else {
         create_dialog $mytoplevel
     }
-    raise .find
+    ::pdgui::raisewindow .find
     focus .find
     focus_find
 }
@@ -199,7 +198,7 @@ proc ::dialog_find::create_dialog {mytoplevel} {
     wm group .find .
     wm resizable .find 0 0
     wm transient .find
-    .find configure -menu $::dialog_menubar
+    ::pd_menus::menubar_for_dialog .find
     .find configure -padx 10 -pady 5
     ::pd_bindings::dialog_bindings .find "find"
 

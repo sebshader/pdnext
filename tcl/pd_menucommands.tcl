@@ -33,8 +33,11 @@ proc ::pd_menucommands::menu_open {} {
 }
 
 # TODO set the current font family & size via the -fontmap option:
-# http://wiki.tcl.tk/41871
+# https://wiki.tcl-lang.org/page/fontmap
 proc ::pd_menucommands::menu_print {mytoplevel} {
+    if { [winfo exists ${mytoplevel}] } {
+        set mytoplevel [winfo toplevel ${mytoplevel}]
+    }
     set initialfile "[file rootname [lookup_windowname $mytoplevel]].ps"
     set filename [tk_getSaveFile -initialfile $initialfile \
                       -title [_ "Print..." ] \
@@ -72,19 +75,22 @@ proc ::pd_menucommands::menu_print {mytoplevel} {
 # functions called from Edit menu
 
 proc ::pd_menucommands::menu_undo {} {
-    if { $::focused_window ne ".pdwindow" } {
+    set mytoplevel [winfo toplevel $::focused_window]
+    if {[winfo class $mytoplevel] eq "PatchWindow"} {
         pdsend "$::focused_window undo"
     }
 }
 
 proc ::pd_menucommands::menu_redo {} {
-    if { $::focused_window ne ".pdwindow" } {
+    set mytoplevel [winfo toplevel $::focused_window]
+    if {[winfo class $mytoplevel] eq "PatchWindow"} {
         pdsend "$::focused_window redo"
     }
 }
 
 proc ::pd_menucommands::menu_editmode {state} {
     if {[winfo class $::focused_window] ne "PatchWindow"} {return}
+    set ::editmode_state $state
     set ::editmode_button $state
 # this shouldn't be necessary because 'pd' will reply with pdtk_canvas_editmode
 #    set ::editmode($::focused_window) $state
@@ -92,7 +98,7 @@ proc ::pd_menucommands::menu_editmode {state} {
 }
 
 proc ::pd_menucommands::menu_toggle_editmode {} {
-    menu_editmode [expr {! $::editmode_button}]
+    menu_editmode [expr {! $::editmode_state}]
 }
 
 # ------------------------------------------------------------------------------
@@ -138,18 +144,18 @@ proc ::pd_menucommands::menu_find_dialog {} {
 
 proc ::pd_menucommands::menu_font_dialog {} {
     if {[winfo exists .font]} {
-        raise .font
+        ::pdgui::raisewindow .font
         focus .font
-    } elseif {$::focused_window eq ".pdwindow"} {
-        pdtk_canvas_dofont .pdwindow [lindex [.pdwindow.text cget -font] 1]
-    } else {
+    } elseif {[winfo exists $::focused_window] && [winfo class $::focused_window] eq "PatchWindow"} {
         pdsend "$::focused_window menufont"
+    } else {
+        pdtk_canvas_dofont .pdwindow [lindex [.pdwindow.text cget -font] 1]
     }
 }
 
 proc ::pd_menucommands::menu_path_dialog {} {
     if {[winfo exists .path]} {
-        raise .path
+        ::pdgui::raisewindow .path
         focus .path
     } else {
         pdsend "pd start-path-dialog"
@@ -158,7 +164,7 @@ proc ::pd_menucommands::menu_path_dialog {} {
 
 proc ::pd_menucommands::menu_startup_dialog {} {
     if {[winfo exists .startup]} {
-        raise .startup
+        ::pdgui::raisewindow .startup
         focus .startup
     } else {
         pdsend "pd start-startup-dialog"
@@ -190,27 +196,31 @@ proc ::pd_menucommands::menu_maximize {window} {
 
 proc ::pd_menucommands::menu_raise_pdwindow {} {
     # explicitly raise/lower & focus relative to the current window stack for Tk Cocoa
-    if {$::focused_window eq ".pdwindow" && [winfo viewable .pdwindow]} {
-        lower .pdwindow [lindex [wm stackorder .] 0]
-        focus [lindex [wm stackorder .] end]
+    set w .pdwindow
+    set windowstack [wm stackorder .]
+    if {${::focused_window} eq ${w} && [winfo viewable ${w}]} {
+        lower ${w} [lindex ${windowstack} 0]
+        focus [lindex ${windowstack} end]
     } else {
-        wm deiconify .pdwindow
-        raise .pdwindow [lindex [wm stackorder .] end]
-        focus .pdwindow
+        wm deiconify ${w}
+        raise ${w} [lindex ${windowstack} end]
+        focus ${w}
     }
 }
 
 # used for cycling thru windows of an app
 proc ::pd_menucommands::menu_raisepreviouswindow {} {
-    set mytoplevel [lindex [wm stackorder .] end]
-    lower $mytoplevel [lindex [wm stackorder .] 0]
+    set windowstack [wm stackorder .]
+    set mytoplevel [lindex ${windowstack} end]
+    lower $mytoplevel [lindex ${windowstack} 0]
     focus $mytoplevel
 }
 
 # used for cycling thru windows of an app the other direction
 proc ::pd_menucommands::menu_raisenextwindow {} {
-    set mytoplevel [lindex [wm stackorder .] 0]
-    raise $mytoplevel [lindex [wm stackorder .] end]
+    set windowstack [wm stackorder .]
+    set mytoplevel [lindex ${windowstack} 0]
+    raise $mytoplevel [lindex ${windowstack} end]
     focus $mytoplevel
 }
 
@@ -235,7 +245,26 @@ proc ::pd_menucommands::set_filenewdir {mytoplevel} {
 
 # parse the textfile for the About Pd page
 proc ::pd_menucommands::menu_aboutpd {} {
-    set versionstring "Pd $::PD_MAJOR_VERSION.$::PD_MINOR_VERSION.$::PD_BUGFIX_VERSION$::PD_TEST_VERSION"
+    set versionstring "$::PD_APPLICATION_NAME $::PD_MAJOR_VERSION.$::PD_MINOR_VERSION.$::PD_BUGFIX_VERSION$::PD_TEST_VERSION"
+
+    # add the architecture to the version-string
+    set precision ""
+    if { [info exists ::deken::platform(floatsize)] } {
+        switch -- ${::deken::platform(floatsize)} {
+            32 { set precision [_ "single precision"] }
+            64 { set precision [_ "double precision"] }
+            "" { set precision ""}
+            default  { set precision [_ "%dbit-floats" ${::deken::platform(floatsize)}]}
+        }
+    }
+    if { ${precision} ne "" } {
+        set precision " - $precision"
+    }
+
+    if {[info exists ::deken::platform(os)]} {
+        set versionstring "$versionstring ($::deken::platform(os)/$::deken::platform(machine)${precision})"
+    }
+
     set filename [file join $::sys_guidir about.txt]
     if {![file exists $filename]} {
         ::pdwindow::error [_ "ignoring '%s': doesn't exist" $filename]
@@ -243,14 +272,13 @@ proc ::pd_menucommands::menu_aboutpd {} {
         #return
     }
     if {[winfo exists .aboutpd]} {
-        wm deiconify .aboutpd
-        raise .aboutpd
+        ::pdgui::raisewindow .aboutpd
         focus .aboutpd
     } else {
         toplevel .aboutpd -class TextWindow
         wm title .aboutpd [_ "About Pd"]
         wm group .aboutpd .
-        .aboutpd configure -menu $::dialog_menubar
+        ::pd_menus::menubar_for_dialog .aboutpd
         text .aboutpd.text -relief flat -borderwidth 0 -highlightthickness 0 \
             -yscrollcommand ".aboutpd.scroll set" -background white
         scrollbar .aboutpd.scroll -command ".aboutpd.text yview"
@@ -262,9 +290,9 @@ proc ::pd_menucommands::menu_aboutpd {} {
             set textfile [open $filename]
             while {![eof $textfile]} {
                 set bigstring [read $textfile 1000]
-                regsub -all PD_BASEDIR $bigstring $::sys_libdir bigstring2
-                regsub -all PD_VERSION $bigstring2 $versionstring bigstring3
-                .aboutpd.text insert end $bigstring3
+                regsub -all PD_BASEDIR $bigstring $::sys_libdir bigstring
+                regsub -all PD_VERSION $bigstring $versionstring bigstring
+                .aboutpd.text insert end $bigstring
             }
             close $textfile
         } stderr ] } {
@@ -325,8 +353,8 @@ proc ::pd_menucommands::menu_bringalltofront {} {
     # use [winfo children .] here to include windows that are minimized
     foreach item [winfo children .] {
         # get all toplevel windows, exclude menubar windows
-        if { [string equal [winfo toplevel $item] $item] && \
-                 [catch {$item cget -tearoff}]} {
+        if { [string equal [winfo toplevel $item] $item] \
+                 && ! [string equal [winfo class $item] Menu ]} {
             wm deiconify $item
         }
     }

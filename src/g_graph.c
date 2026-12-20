@@ -22,6 +22,13 @@ static void graph_getrect(t_gobj *z, t_glist *glist,
 
 /* -------------------- maintaining the list -------------------- */
 
+static void canvas_redrawdataforthis(t_glist *gl, int action)
+{
+    t_template *t = glist_findtemplate(gl);
+    if (t)
+        canvas_redrawallfortemplate(t, action);
+}
+
 void canvas_drawredrect(t_canvas *x, int doit);
 
 void glist_add(t_glist *x, t_gobj *y)
@@ -35,8 +42,6 @@ void glist_add(t_glist *x, t_gobj *y)
         for (y2 = x->gl_list; y2->g_next; y2 = y2->g_next);
         y2->g_next = y;
     }
-    if (x->gl_editor && (ob = pd_checkobject(&y->g_pd)))
-        rtext_new(x, ob);
     if (x->gl_editor && x->gl_isgraph && !x->gl_goprect
         && pd_checkobject(&y->g_pd))
     {
@@ -46,8 +51,7 @@ void glist_add(t_glist *x, t_gobj *y)
     if (glist_isvisible(x))
         gobj_vis(y, x, 1);
     if (class_isdrawcommand(y->g_pd))
-        canvas_redrawallfortemplate(template_findbyname(canvas_makebindsym(
-            glist_getcanvas(x)->gl_name)), 0);
+        canvas_redrawdataforthis(x, 0);
 }
 
     /* this is to protect against a hairy problem in which deleting
@@ -60,8 +64,7 @@ int canvas_setdeleting(t_canvas *x, int flag)
     return (ret);
 }
 
-    /* JMZ: emit a closebang message */
-void rtext_freefortext(t_glist *gl, t_text *who);
+void glist_deleteforscalar(t_glist *gl, t_scalar *sc);
 
     /* delete an object from a glist and free it */
 void glist_delete(t_glist *x, t_gobj *y)
@@ -108,25 +111,32 @@ void glist_delete(t_glist *x, t_gobj *y)
             }
             else
             {
-                if (glist_isvisible(x))
-                    text_eraseborder(&gl->gl_obj, x,
-                        rtext_gettag(glist_findrtext(x, &gl->gl_obj)));
+                t_rtext *t;
+                if (glist_isvisible(x) &&
+                    (t = glist_getrtext(x, &gl->gl_obj, 0)))
+                        text_eraseborder(&gl->gl_obj, x, rtext_gettag(t));
             }
         }
     }
         /* if we're a drawing command, erase all scalars now, before deleting
         it; we'll redraw them once it's deleted below. */
     if (drawcommand)
-        canvas_redrawallfortemplate(template_findbyname(canvas_makebindsym(
-            glist_getcanvas(x)->gl_name)), 2);
+        canvas_redrawdataforthis(x, 2);
     gobj_delete(y, x);
     if (glist_isvisible(canvas))
-    {
         gobj_vis(y, x, 0);
-    }
-    if (x->gl_editor && (ob = pd_checkobject(&y->g_pd)) &&
-        !(rtext = glist_findrtext(x, ob)))
-            rtext = rtext_new(x, ob);
+
+        /* We will have to free the rtext, but we can't free it yet since
+        it might get searched for (and accidentally created) as a result of
+        some chain of events set off by pd_free below (for instance "y" might
+        be a canvas that has to close out a bunch of other stuff).  But we
+        can't search for the rtext after pd_free() without causing other
+        bad dereferences.  So, if the window is visible we now force the
+        rtext to be created whether or not glist_getrtext() thinks it's
+        needed.  Since this only happens in visible canvases it's not a huge
+        performance hit.  Thanks to Ben and Iohannes for spotting this. */
+    if (glist_getcanvas(x)->gl_editor && (ob = pd_checkobject(&y->g_pd)))
+        rtext = glist_getrtext(x, ob, 1);
     if (x->gl_list == y) x->gl_list = y->g_next;
     else for (g = x->gl_list; g; g = g->g_next)
         if (g->g_next == y)
@@ -135,14 +145,20 @@ void glist_delete(t_glist *x, t_gobj *y)
         break;
     }
     if (y->g_pd == scalar_class)
+    {
+        t_atom at;
+        template_notifyforscalar(
+            template_findbyname(((t_scalar *)y)->sc_template),
+                x, (t_scalar *)y, gensym("delete"), 1, &at);
         x->gl_valid = ++glist_valid;
+        glist_deleteforscalar(x, (t_scalar *)y);
+    }
     pd_free(&y->g_pd);
     if (rtext)
         rtext_free(rtext);
     if (chkdsp) canvas_update_dsp();
     if (drawcommand)
-        canvas_redrawallfortemplate(template_findbyname(canvas_makebindsym(
-            glist_getcanvas(x)->gl_name)), 1);
+        canvas_redrawdataforthis(x, 1);
     canvas_setdeleting(canvas, wasdeleting);
 }
 
@@ -171,10 +187,13 @@ void glist_clear(t_glist *x)
 void glist_retext(t_glist *glist, t_text *y)
 {
     t_canvas *c = glist_getcanvas(glist);
-        /* check that we have built rtexts yet.  LATER need a better test. */
-    if (glist->gl_editor && glist->gl_editor->e_rtext)
+        /* check that we have built rtexts yet.  LATER need a better test.
+        For GOP subpatches, the editor is on the parent canvas, so check c->gl_editor
+        instead of glist->gl_editor. But still use glist (subpatch) for glist_getrtext
+        to ensure rtext's x->x_glist is set correctly. */
+    if (c->gl_editor && c->gl_editor->e_rtext)
     {
-        t_rtext *rt = glist_findrtext(glist, y);
+        t_rtext *rt = glist_getrtext(glist, y, 0);
         if (rt)
             rtext_retext(rt);
     }
@@ -459,6 +478,32 @@ static void graph_bounds(t_glist *x, t_floatarg x1, t_floatarg y1,
     glist_redraw(x);
 }
 
+void canvas_setgraph(t_glist *x, int flag, int nogoprect);
+
+static void graph_goprect(t_glist *x, t_symbol *s, int argc, t_atom *argv)
+{
+    x->gl_xmargin = atom_getfloatarg(0, argc, argv);
+    x->gl_ymargin = atom_getfloatarg(1, argc, argv);
+    if (argc > 2)
+    {
+        if ((x->gl_pixwidth = atom_getfloatarg(2, argc, argv)) < 1)
+            x->gl_pixwidth = 1;
+        if ((x->gl_pixheight = atom_getfloatarg(3, argc, argv)) < 1)
+            x->gl_pixheight = 1;
+    }
+    if (x->gl_havewindow)
+    {
+        glist_redraw(x);
+            /* possibly fix patch cords on parent canvas */
+        if (x->gl_owner && !x->gl_isclone && glist_isvisible(x->gl_owner))
+            canvas_fixlinesfor(x->gl_owner, &x->gl_obj);
+    }
+    else
+            /* we have to redraw the parent canvas because glist_redraw()
+            won't remove "ghost objects" or update patch cords */
+        canvas_redraw(glist_getcanvas(x));
+}
+
 static void graph_xticks(t_glist *x,
     t_floatarg point, t_floatarg inc, t_floatarg f)
 {
@@ -518,7 +563,7 @@ t_float glist_pixelstox(t_glist *x, t_float xpix)
         coordinates (x1, etc.) specifies the coordinate range
         of a one-pixel square at top left of the window. */
     if (!x->gl_isgraph)
-        return (x->gl_x1 + (x->gl_x2 - x->gl_x1) * xpix / x->gl_zoom);
+        return x->gl_x1 + (x->gl_x2 - x->gl_x1) * xpix;
 
         /* if we're a graph when shown on parent, but own our own
         window right now, our range in our coordinates (x1, etc.) is spread
@@ -543,7 +588,7 @@ t_float glist_pixelstox(t_glist *x, t_float xpix)
 t_float glist_pixelstoy(t_glist *x, t_float ypix)
 {
     if (!x->gl_isgraph)
-        return (x->gl_y1 + (x->gl_y2 - x->gl_y1) * ypix / x->gl_zoom);
+        return x->gl_y1 + (x->gl_y2 - x->gl_y1) * ypix;
     else if (x->gl_isgraph && x->gl_havewindow)
         return (x->gl_y1 + (x->gl_y2 - x->gl_y1) *
                 (ypix) / (x->gl_screeny2 - x->gl_screeny1));
@@ -562,7 +607,7 @@ t_float glist_pixelstoy(t_glist *x, t_float ypix)
 t_float glist_xtopixels(t_glist *x, t_float xval)
 {
     if (!x->gl_isgraph)
-        return (((xval - x->gl_x1) * x->gl_zoom) / (x->gl_x2 - x->gl_x1));
+        return (xval - x->gl_x1) / (x->gl_x2 - x->gl_x1);
     else if (x->gl_isgraph && x->gl_havewindow)
         return (x->gl_screenx2 - x->gl_screenx1) *
             (xval - x->gl_x1) / (x->gl_x2 - x->gl_x1);
@@ -579,7 +624,7 @@ t_float glist_xtopixels(t_glist *x, t_float xval)
 t_float glist_ytopixels(t_glist *x, t_float yval)
 {
     if (!x->gl_isgraph)
-        return (((yval - x->gl_y1) * x->gl_zoom) / (x->gl_y2 - x->gl_y1));
+        return (yval - x->gl_y1) / (x->gl_y2 - x->gl_y1);
     else if (x->gl_isgraph && x->gl_havewindow)
         return (x->gl_screeny2 - x->gl_screeny1) *
                 (yval - x->gl_y1) / (x->gl_y2 - x->gl_y1);
@@ -615,10 +660,10 @@ t_float glist_dpixtody(t_glist *x, t_float dypix)
 int text_xpix(t_text *x, t_glist *glist)
 {
     if (glist->gl_havewindow || !glist->gl_isgraph)
-        return (x->te_xpix * glist->gl_zoom);
+        return x->te_xpix;
     else if (glist->gl_goprect)
         return (glist_xtopixels(glist, glist->gl_x1) +
-            glist->gl_zoom * (x->te_xpix - glist->gl_xmargin));
+            x->te_xpix - glist->gl_xmargin);
     else return (glist_xtopixels(glist,
             glist->gl_x1 + (glist->gl_x2 - glist->gl_x1) *
                 x->te_xpix / (glist->gl_screenx2 - glist->gl_screenx1)));
@@ -627,10 +672,10 @@ int text_xpix(t_text *x, t_glist *glist)
 int text_ypix(t_text *x, t_glist *glist)
 {
     if (glist->gl_havewindow || !glist->gl_isgraph)
-        return (x->te_ypix * glist->gl_zoom);
+        return x->te_ypix;
     else if (glist->gl_goprect)
         return (glist_ytopixels(glist, glist->gl_y1) +
-            glist->gl_zoom * (x->te_ypix - glist->gl_ymargin));
+            x->te_ypix - glist->gl_ymargin);
     else return (glist_ytopixels(glist,
             glist->gl_y1 + (glist->gl_y2 - glist->gl_y1) *
                 x->te_ypix / (glist->gl_screeny2 - glist->gl_screeny1)));
@@ -683,34 +728,28 @@ void glist_redraw(t_glist *x)
 
 int garray_getname(t_garray *x, t_symbol **namep);
 
-static void _graph_create_line4(t_glist *x, int x1, int y1, int x2, int y2, const char**tags2,
-        const char *colorname)
+static void _graph_create_line4(t_glist *x, int x1, int y1, int x2, int y2,
+    const char *tag, const char *color)
 {
-    t_canvas *c = glist_getcanvas(x->gl_owner);
-    pdgui_vmess("pdtk_canvas::set_option_types",
-              "ci crr iiii ri rS rr",
-              c, 1, c,
-              "create", "line",
-              x1,y1, x2,y2,
-              "-width", glist_getzoom(x),
-              "-tags", 2, tags2,
-              "-fill", colorname);
+    pdgui_vmess("pdtk_canvas_create_line", "crr iis iiii",
+        glist_getcanvas(x->gl_owner), tag, "-",
+        0, 1, color,
+        x1, y1,  x2, y2);
 }
 
-static void _graph_create_text(
+static void graph_create_text(
     t_glist *x, int posX, int posY,
     const char*name,
     const char*anchor,
     int fontsize,
-    int numtags, const char**tags, const char *colorname)
+    int numtags, const char**tags, const char *color)
 {
     t_atom fontatoms[3];
     t_canvas *c = glist_getcanvas(x);
     SETSYMBOL(fontatoms+0, gensym(sys_font));
     SETFLOAT (fontatoms+1, fontsize);
     SETSYMBOL(fontatoms+2, gensym(sys_fontweight));
-    pdgui_vmess("pdtk_canvas::set_option_types",
-             "ci crr ii rs rr rA rS rr",
+    pdgui_vmess("pdtk_canvas::set_option_types", "ci crr ii rs rr rA rS rs",
               c, 1, c,
               "create", "text",
               posX, posY,
@@ -718,7 +757,7 @@ static void _graph_create_text(
               "-anchor", anchor,
               "-font", 3, fontatoms,
               "-tags", numtags, tags,
-              "-fill", colorname);
+              "-fill", color);
 }
 
 static void _graph_create_name(
@@ -731,11 +770,11 @@ static void _graph_create_name(
     t_atom fontatoms[3];
     const char *tags[3] = {tag, "name", "graph"};
     t_canvas *c = glist_getcanvas(x);
+    char color[COLORARG_LEN2("selected", "array_name")];
     SETSYMBOL(fontatoms+0, gensym(sys_font));
     SETFLOAT (fontatoms+1, fontsize);
     SETSYMBOL(fontatoms+2, gensym(sys_fontweight));
-    pdgui_vmess("pdtk_canvas::set_option_types",
-             "ci crr ii rs rr rA rS rr",
+    pdgui_vmess("pdtk_canvas::set_option_types", "ci crr ii rs rr rA rS rs",
               c, 1, c,
               "create", "text",
               posX, posY,
@@ -743,7 +782,10 @@ static void _graph_create_name(
               "-anchor", anchor,
               "-font", 3, fontatoms,
               "-tags", 3, tags,
-              "-fill", state ? "selected" : "array_name");
+              "-fill", canvas_colorarg(color, sizeof(color),
+                  (state ? "selected" : "array_name"),
+                  (state ? THISGUI->i_selectcolor :
+                      THISGUI->i_foregroundcolor)));
 }
 
     /* Note that some code in here would also be useful for drawing
@@ -756,6 +798,7 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
     const char *tags2[] = {tag, "graph" };
     t_gobj *g;
     int x1, y1, x2, y2;
+    t_rtext *t = glist_getrtext(parent_glist, &x->gl_obj, 0);
     int state = glist_isselected(parent_glist, gr);
         /* ordinary subpatches: just act like a text object */
     if (!x->gl_isgraph)
@@ -764,11 +807,11 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
         return;
     }
 
-    if (vis && canvas_showtext(x))
-        rtext_draw(glist_findrtext(parent_glist, &x->gl_obj));
+    if (vis && canvas_showtext(x) && t)
+        rtext_draw(t);
     graph_getrect(gr, parent_glist, &x1, &y1, &x2, &y2);
-    if (!vis)
-        rtext_erase(glist_findrtext(parent_glist, &x->gl_obj));
+    if (!vis && t)
+        rtext_erase(t);
 
     sprintf(tag, "graph%lx", (t_int)x);
     if (vis)
@@ -780,14 +823,18 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
     if (x->gl_havewindow)
     {
         if (vis)
+        {
+            char color[COLORARG_LEN("graph_open")];
             pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiii ri rr rS rr",
+                "ci crr iiiiiiiiii ri rr rS rs",
                 c, 1, c, "create", "polygon",
                 x1,y1, x1,y2, x2,y2, x2,y1, x1,y1,
-                "-width", glist_getzoom(x),
+                "-width", 1,
                 "-joinstyle", "miter",
                 "-tags", 2, tags2,
-                "-fill", "graph_open");
+                "-fill", canvas_colorarg(color, sizeof(color),
+                    "graph_open", 0xc0c0c0));
+        }
         else
             pdgui_vmess(0, "crs",
                 glist_getcanvas(x->gl_owner), "delete", tag);
@@ -800,22 +847,22 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
         t_float f;
         t_gobj *g;
         t_symbol *arrayname;
-        const char *colorname = state ? "selected" : "graph_outline";
         char *ylabelanchor =
             (x->gl_ylabelx > 0.5*(x->gl_x1 + x->gl_x2) ? "w" : "e");
         char *xlabelanchor =
             (x->gl_xlabely > 0.5*(x->gl_y1 + x->gl_y2) ? "s" : "n");
-        int fs = sys_hostfontsize(glist_getfont(x), glist_getzoom(x));
+        int fs = sys_hostfontsize(glist_getfont(x), 1);
         const char *tags3[] = {tag, "label", "graph" };
+        char outlinecolor[COLORARG_LEN2("selected", "graph_outline")];
+        canvas_colorarg(outlinecolor, sizeof(outlinecolor),
+            (state ? "selected" : "graph_outline"),
+            (state ? THISGUI->i_selectcolor : THISGUI->i_foregroundcolor));
+
             /* draw a rectangle around the graph */
-        pdgui_vmess("pdtk_canvas::set_option_types",
-                  "ci crr iiiiiiiiii ri rr rS rr",
-                  c, 1, c, "create", "line",
-                  x1,y1, x1,y2, x2,y2, x2,y1, x1,y1,
-                  "-width", glist_getzoom(x),
-                  "-capstyle", "projecting",
-                  "-tags", 2, tags2,
-                  "-fill", colorname);
+        pdgui_vmess("pdtk_canvas_create_line", "crr iis iiiiiiiiii",
+            glist_getcanvas(x->gl_owner), tag, "-",
+            0, 1, outlinecolor,
+            x1, y1,  x2, y1,  x2, y2,  x1, y2,  x1, y1);
             /* if there's just one "garray" in the graph, write its name
                 along the top */
         for (i = (y1 < y2 ? y1 : y2)-1, g = x->gl_list; g; g = g->g_next)
@@ -835,34 +882,24 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
             t_float upix, lpix;
             if (y2 < y1)
                 upix = y1, lpix = y2;
-            else upix = y2, lpix = y1;
-            for (i = 0, f = x->gl_xtick.k_point;
-                f < 0.99 * x->gl_x2 + 0.01*x->gl_x1; i++,
-                    f += x->gl_xtick.k_inc)
+            else
+                upix = y2, lpix = y1;
+
+            for (i = (int)((x->gl_x1 - x->gl_xtick.k_point) / x->gl_xtick.k_inc) + (x->gl_xtick.k_point<x->gl_x1);
+                 i <= (int)((x->gl_x2 - x->gl_xtick.k_point) / x->gl_xtick.k_inc) - (x->gl_xtick.k_point>x->gl_x2);
+                 i++)
             {
+                t_float fx = x->gl_xtick.k_point + (i * x->gl_xtick.k_inc);
                 int tickpix = (i % x->gl_xtick.k_lperb ? 2 : 4);
+                int ix = (int)glist_xtopixels(x, x->gl_xtick.k_point + (i * x->gl_xtick.k_inc));
                 _graph_create_line4(x,
-                    (int)glist_xtopixels(x, f), (int)upix,
-                    (int)glist_xtopixels(x, f), (int)upix - tickpix,
-                    tags2, colorname);
+                    ix, (int)upix,
+                    ix, (int)upix - tickpix,
+                    tag, outlinecolor);
                 _graph_create_line4(x,
-                    (int)glist_xtopixels(x, f), (int)lpix,
-                    (int)glist_xtopixels(x, f), (int)lpix + tickpix,
-                    tags2, colorname);
-            }
-            for (i = 1, f = x->gl_xtick.k_point - x->gl_xtick.k_inc;
-                f > 0.99 * x->gl_x1 + 0.01*x->gl_x2;
-                    i++, f -= x->gl_xtick.k_inc)
-            {
-                int tickpix = (i % x->gl_xtick.k_lperb ? 2 : 4);
-                _graph_create_line4(x,
-                    (int)glist_xtopixels(x, f), (int)upix,
-                    (int)glist_xtopixels(x, f), (int)upix - tickpix,
-                    tags2, colorname);
-                _graph_create_line4(x,
-                    (int)glist_xtopixels(x, f), (int)lpix,
-                    (int)glist_xtopixels(x, f), (int)lpix + tickpix,
-                    tags2, colorname);
+                    ix, (int)lpix,
+                    ix, (int)lpix + tickpix,
+                    tag, outlinecolor);
             }
         }
 
@@ -872,52 +909,42 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
             t_float ubound, lbound;
             if (x->gl_y2 < x->gl_y1)
                 ubound = x->gl_y1, lbound = x->gl_y2;
-            else ubound = x->gl_y2, lbound = x->gl_y1;
-            for (i = 0, f = x->gl_ytick.k_point;
-                f < 0.99 * ubound + 0.01 * lbound;
-                    i++, f += x->gl_ytick.k_inc)
+            else
+                ubound = x->gl_y2, lbound = x->gl_y1;
+            for (i =  (int)((lbound - x->gl_ytick.k_point) / x->gl_ytick.k_inc) + (x->gl_ytick.k_point<lbound);
+                 i <= (int)((ubound - x->gl_ytick.k_point) / x->gl_ytick.k_inc) - (x->gl_ytick.k_point>ubound);
+                 i++)
             {
+                t_float fy = x->gl_ytick.k_point + (i * x->gl_ytick.k_inc);
                 int tickpix = (i % x->gl_ytick.k_lperb ? 2 : 4);
+                int iy = (int)glist_ytopixels(x, fy);
+
                 _graph_create_line4(x,
-                    x1, (int)glist_ytopixels(x, f),
-                    x1 + tickpix, (int)glist_ytopixels(x, f),
-                    tags2, colorname);
+                    x1, iy,
+                    x1 + tickpix, iy,
+                    tag, outlinecolor);
                 _graph_create_line4(x,
-                    x2, (int)glist_ytopixels(x, f),
-                    x2 - tickpix, (int)glist_ytopixels(x, f),
-                    tags2, colorname);
-            }
-            for (i = 1, f = x->gl_ytick.k_point - x->gl_ytick.k_inc;
-                f > 0.99 * lbound + 0.01 * ubound;
-                    i++, f -= x->gl_ytick.k_inc)
-            {
-                int tickpix = (i % x->gl_ytick.k_lperb ? 2 : 4);
-                _graph_create_line4(x,
-                    x1, (int)glist_ytopixels(x, f),
-                    x1 + tickpix, (int)glist_ytopixels(x, f),
-                    tags2, colorname);
-                _graph_create_line4(x,
-                    x2, (int)glist_ytopixels(x, f),
-                    x2 - tickpix, (int)glist_ytopixels(x, f),
-                    tags2, colorname);
+                    x2, iy,
+                    x2 - tickpix, iy,
+                    tag, outlinecolor);
             }
         }
             /* draw x labels */
         for (i = 0; i < x->gl_nxlabels; i++)
-            _graph_create_text(x,
+            graph_create_text(x,
                 (int)glist_xtopixels(x, atof(x->gl_xlabel[i]->s_name)),
                 (int)glist_ytopixels(x, x->gl_xlabely),
                 x->gl_xlabel[i]->s_name,
                 xlabelanchor, -fs,
-                3, tags3, colorname);
+                3, tags3, outlinecolor);
             /* draw y labels */
         for (i = 0; i < x->gl_nylabels; i++)
-            _graph_create_text(x,
+            graph_create_text(x,
                 (int)glist_xtopixels(x, x->gl_ylabelx),
                 (int)glist_ytopixels(x, atof(x->gl_ylabel[i]->s_name)),
                 x->gl_ylabel[i]->s_name,
                 ylabelanchor, -fs,
-                3, tags3, colorname);
+                3, tags3, outlinecolor);
 
             /* draw contents of graph as glist */
         for (g = x->gl_list; g; g = g->g_next)
@@ -925,7 +952,7 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
     }
     else
     {
-        pdgui_vmess(0, "crs", glist_getcanvas(x->gl_owner), "delete", tag);
+        pdgui_vmess("pdtk_canvas_delete", "cs", glist_getcanvas(x->gl_owner), tag);
         for (g = x->gl_list; g; g = g->g_next)
             gobj_vis(g, x, 0);
     }
@@ -941,8 +968,8 @@ static void graph_graphrect(t_gobj *z, t_glist *glist,
     int x1 = text_xpix(&x->gl_obj, glist);
     int y1 = text_ypix(&x->gl_obj, glist);
     int x2, y2;
-    x2 = x1 + x->gl_zoom * x->gl_pixwidth;
-    y2 = y1 + x->gl_zoom * x->gl_pixheight;
+    x2 = x1 + x->gl_pixwidth;
+    y2 = y1 + x->gl_pixheight;
 
     *xp1 = x1;
     *yp1 = y1;
@@ -1016,6 +1043,14 @@ static void graph_displace(t_gobj *z, t_glist *glist, int dx, int dy)
         if (glist_isvisible(glist)) {
             glist_redraw(x);
             canvas_fixlinesfor(glist, &x->gl_obj);
+            char tag[80];
+            sprintf(tag, "graph%lx", (t_int)z);
+            char color[COLORARG_LEN("selected")];
+            pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
+                glist_getcanvas(glist), 1, glist_getcanvas(glist),
+                "itemconfigure", tag,
+                "-fill", canvas_colorarg(color, sizeof(color), "selected",
+                    THISGUI->i_selectcolor));
         }
     }
 }
@@ -1023,34 +1058,37 @@ static void graph_displace(t_gobj *z, t_glist *glist, int dx, int dy)
 static void graph_select(t_gobj *z, t_glist *glist, int state)
 {
     t_glist *x = (t_glist *)z;
+    t_rtext *y;
     t_canvas *c = glist_getcanvas(glist);
+    unsigned int color = (state ? THISGUI->i_selectcolor :
+        THISGUI->i_foregroundcolor);
+    char textcolor[COLORARG_LEN2("selected", "graph_text")];
+    char outlinecolor[COLORARG_LEN2("selected", "graph_outline")];
+    char namecolor[COLORARG_LEN2("selected", "array_name")];
     if (!x->gl_isgraph)
         text_widgetbehavior.w_selectfn(z, glist, state);
-    else
+    else if ((y = glist_getrtext(glist, &x->gl_obj, 0)))
     {
-        t_rtext *y = glist_findrtext(glist, &x->gl_obj);
         char tag[80];
         if (canvas_showtext(x))
             rtext_select(y, state);
 
         sprintf(tag, "%sR",  rtext_gettag(y));
-        pdgui_vmess("pdtk_canvas::set_option_types",
-                  "ci crs rr",
+        pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
                   glist, 1,
                   glist, "itemconfigure", tag,
-                  "-fill", (state? "selected" : "graph_text"));
+                  "-fill", canvas_colorarg(textcolor, sizeof(textcolor),
+                      (state ? "selected" : "graph_text"), color));
         sprintf(tag, "graph%lx&&!name", (t_int)z);
-        pdgui_vmess("pdtk_canvas::set_option_types",
-                  "ci crs rr",
-                  c, 1,
-                  c, "itemconfigure", tag,
-                  "-fill", (state? "selected" : "graph_outline"));
+        pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
+                  c, 1, c, "itemconfigure", tag,
+                  "-fill", canvas_colorarg(outlinecolor, sizeof(outlinecolor),
+                      (state ? "selected" : "graph_outline"), color));
         sprintf(tag, "graph%lx&&name", (t_int)z);
-        pdgui_vmess("pdtk_canvas::set_option_types",
-                  "ci crs rr",
-                  c, 1,
-                  c, "itemconfigure", tag,
-                  "-fill", (state? "selected" : "array_name"));
+        pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
+                  c, 1, c, "itemconfigure", tag,
+                  "-fill", canvas_colorarg(namecolor, sizeof(namecolor),
+                      (state ? "selected" : "array_name"), color));
     }
 }
 
@@ -1133,17 +1171,12 @@ static int graph_click(t_gobj *z, struct _glist *glist,
         for (y = x->gl_list; y; y = y->g_next)
         {
             int x1, y1, x2, y2;
-                /* check if the object wants to be clicked */
-            if (canvas_hitbox(x, y, xpix, ypix, &x1, &y1, &x2, &y2)
-                &&  (clickreturned = gobj_click(y, x, xpix, ypix,
-                    shift, alt, 0, doit)))
+                /* scalars handle their own hit testing, others use canvas_hitbox */
+            if ((y->g_pd == scalar_class ||
+                canvas_hitbox(x, y, xpix, ypix, &x1, &y1, &x2, &y2, 0))
+                    && (clickreturned = gobj_click(y, x, xpix, ypix,
+                        shift, alt, dbl, doit)))
                         break;
-        }
-        if (!doit)
-        {
-            if (y)
-                canvas_setcursor(glist_getcanvas(x), clickreturned);
-            else canvas_setcursor(glist_getcanvas(x), CURSOR_RUNMODE_NOTHING);
         }
         return (clickreturned);
     }
@@ -1174,6 +1207,7 @@ t_glist *glist_findgraph(t_glist *x)
 
 extern void canvas_menuarray(t_glist *canvas);
 
+void glist_removearray(t_glist *x, t_symbol *name);
         /* in emscripten, the function signatures must match exactly
            (including the return type), so we need a (void)-returning wrapper
            around graph_array() to be used as canvas-method
@@ -1181,14 +1215,20 @@ extern void canvas_menuarray(t_glist *canvas);
 static void _graph_array(t_glist *gl, t_symbol *s, t_symbol *templateargsym,
     t_floatarg fsize, t_floatarg fflags)
 {
-    graph_array(gl, s, templateargsym, fsize, fflags);
+    if(templateargsym == gensym("")) {
+        glist_removearray(gl, s);
+        glist_redraw(gl);
+    } else {
+        graph_array(gl, s, templateargsym, fsize, fflags);
+    }
 }
-
 void g_graph_setup_class(t_class *c)
 {
     class_setwidget(c, &graph_widgetbehavior);
     class_addmethod(c, (t_method)graph_bounds, gensym("bounds"),
         A_FLOAT, A_FLOAT, A_FLOAT, A_FLOAT, 0);
+    class_addmethod(c, (t_method)graph_goprect, gensym("goprect"),
+        A_GIMME, 0);
     class_addmethod(c, (t_method)graph_xticks, gensym("xticks"),
         A_FLOAT, A_FLOAT, A_FLOAT, 0);
     class_addmethod(c, (t_method)graph_xlabel, gensym("xlabel"),
@@ -1198,7 +1238,7 @@ void g_graph_setup_class(t_class *c)
     class_addmethod(c, (t_method)graph_ylabel, gensym("ylabel"),
         A_GIMME, 0);
     class_addmethod(c, (t_method)_graph_array, gensym("array"),
-        A_SYMBOL, A_FLOAT, A_SYMBOL, A_DEFFLOAT, A_NULL);
+        A_SYMBOL, A_DEFFLOAT, A_DEFSYMBOL, A_DEFFLOAT, A_NULL);
     class_addmethod(c, (t_method)canvas_menuarray,
         gensym("menuarray"), A_NULL);
     class_addmethod(c, (t_method)glist_sort,

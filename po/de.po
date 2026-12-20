@@ -9,8 +9,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pure Data 0.52\n"
 "Report-Msgid-Bugs-To: pd-dev@iem.at\n"
-"POT-Creation-Date: 2024-08-28 18:42+0200\n"
-"PO-Revision-Date: 2024-07-08 17:15+0200\n"
+"POT-Creation-Date: 2026-09-03 18:02+0200\n"
+"PO-Revision-Date: 2026-09-03 15:38+0000\n"
 "Last-Translator: umläute <dev@umlaeute.mur.at>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/pure-data/pure-"
 "data/de/>\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Poedit 3.4.4\n"
+"X-Generator: Weblate 2026.9\n"
 
 msgid "linear"
 msgstr "linear"
@@ -135,6 +135,9 @@ msgstr "Medien"
 msgid "Window"
 msgstr "Fenster"
 
+msgid "Tools"
+msgstr "Werkzeuge"
+
 msgid "Help"
 msgstr "Hilfe"
 
@@ -221,6 +224,9 @@ msgstr "Ausgabegeräte"
 msgid "Use Multiple Devices"
 msgstr "Mehrere Geräte verwenden"
 
+msgid "Rescan Devices"
+msgstr "Geräteliste aktualisieren"
+
 msgid "Audio System"
 msgstr "Audiosystem"
 
@@ -253,6 +259,62 @@ msgstr "Audioeinstellungen"
 
 msgid "Save All Settings"
 msgstr "Alle Einstellungen speichern"
+
+#, tcl-format
+msgid "Shortcut#%d"
+msgstr "Tastaturkombination#%d"
+
+msgid ""
+"To edit a keyboard shortcut, double-click on the corresponding event (or "
+"shortcut) and type a new accelerator.\n"
+"Use right-click for a context-menu to remove shortcuts."
+msgstr ""
+"Um eine Tastaturkürzel zu bearbeiten, doppelklicken Sie auf das "
+"entsprechende Ereignis (oder ein Tastaturkombination) und geben Sie eine "
+"neue Tastenkombination ein.\n"
+"Zum Entfernen von Tastaturkürzeln, verwenden Sie das Kontextmenü mit der "
+"rechten Maustaste über dem Kürzel."
+
+msgid ""
+"Allow single-character shortcuts.\n"
+"DANGER: this can seriously impact the patching workflow."
+msgstr ""
+"Erlaube, Tastaturkombinationen mit nur einer Taste aufzunehmen.\n"
+"ACHTUNG: Dies kann die Interaktion beim Patchen ernsthaft beeinflussen."
+
+msgid "Search shortcuts:"
+msgstr "Tastaturkombinationen suchen:"
+
+msgid "Event"
+msgstr "Ereignis"
+
+msgid "Reset to previous state"
+msgstr "Auf vorherigen Zustand zurücksetzen"
+
+msgid "Reset to defaults"
+msgstr "Standarbelegung wiederherstellen"
+
+msgid "Edit shortcut"
+msgstr "Tastaturkombination bearbeiten"
+
+msgid "Delete shortcut"
+msgstr "Tastaturkombination löschen"
+
+msgid "Add shortcut"
+msgstr "Tastaturkombination hinzufügen"
+
+msgid "Delete shortcuts"
+msgstr "Tastaturkombinationen löschen"
+
+msgid "Shortcut in use!"
+msgstr "Kollidierende Tastenkombination!"
+
+#, tcl-format
+msgid "The shortcut '%1$s' is already used for the '%2$s' event."
+msgstr "Die Tastenkombination '%1$s' wird bereits für '%2$s' verwendet."
+
+msgid "Please remove the old shortcut before assigning it to a new event."
+msgstr "Entfernen Sie die alte Tastenbelegung, bevor Sie sie erneut zuweisen."
 
 msgid "WARNING: unknown graphme flags received in pdtk_canvas_dialog"
 msgstr ""
@@ -293,6 +355,9 @@ msgstr "Abstand:"
 
 msgid "Y range: from"
 msgstr "Y-Spanne, von"
+
+msgid "Object:"
+msgstr "Objekt:"
 
 msgid "Data Properties"
 msgstr "Daten-Eigenschaften"
@@ -577,9 +642,6 @@ msgstr "Vorhandenen Pfad editieren (%s)"
 msgid "Patch Windows"
 msgstr "Patch-Fenster"
 
-msgid "Zoom New Windows"
-msgstr "Neue Fenster vergrößern"
-
 msgid "GUI Settings"
 msgstr "GUI-Einstellungen"
 
@@ -589,10 +651,10 @@ msgstr ""
 "zu sehen)"
 
 msgid "Use tabs"
-msgstr "Verwende Tab"
+msgstr "Tabs verwenden"
 
 msgid "Single page"
-msgstr "alles auf einer Seite"
+msgstr "Alles auf einer Seite"
 
 msgid "Patching helpers"
 msgstr "Patching-Hilfen"
@@ -613,7 +675,10 @@ msgid "MIDI preferences"
 msgstr "MIDI"
 
 msgid "deken preferences"
-msgstr "Deken-Einstellungen"
+msgstr "Paketverwaltung"
+
+msgid "keyboard shortcuts"
+msgstr "Tastenkürzel"
 
 msgid "misc preferences"
 msgstr "sonstiges"
@@ -704,6 +769,10 @@ msgid "using font: %1$s %2$s"
 msgstr "Verwendete Schrift: %1$s %2$s"
 
 #, tcl-format
+msgid "Ignoring non-existant plugin '%s'"
+msgstr "Ignoriere nicht-vorhandenes Plugin '%s'"
+
+#, tcl-format
 msgid "'%1$s' already loaded, ignoring: '%2$s'"
 msgstr "'%1$s' bereits geladen, ignoriere: '%2$s'"
 
@@ -732,6 +801,10 @@ msgstr "Fehler beim Pd-Start"
 
 msgid "Failed to start Pd-core"
 msgstr "Pd-core konnte nicht gestartet werden"
+
+#, tcl-format
+msgid "Default zoom level: %d%%"
+msgstr "Vergrößerung beim Öffnen: %d%%"
 
 msgid "(Tcl) MISSING CLOSE-BRACE '}': "
 msgstr "(Tcl) MISSING CLOSE-BRACE '}': "
@@ -845,11 +918,26 @@ msgstr "Konnte überschüssige Datei '%s' nicht entfernen"
 msgid "Unable to rename downloaded file to '%s'"
 msgstr "Konnte heruntergeladene Datei nicht in '%s' umbenennen"
 
+msgid "~"
+msgstr "~"
+
+msgid "Search URLs:"
+msgstr "Such-URLs:"
+
+msgid "Additional search URLs"
+msgstr "Zusätzliche Such-URLs"
+
+msgid "Ephemeral search URLs"
+msgstr "Temporäre such URLs"
+
 msgid "Create"
 msgstr "Erstellen"
 
 msgid "Check"
 msgstr "Überprüfen"
+
+msgid "Deken Installation Target"
+msgstr "Deken Installationsverzeichnis"
 
 msgid "Installation options:"
 msgstr "Installationsoptionen:"
@@ -868,6 +956,15 @@ msgstr "Paketarchive nach der Installationen behalten"
 
 msgid "Add newly installed libraries to Pd's search path"
 msgstr "Neu installierte Externals zu Pds Suchpfad hinzufügen"
+
+msgid "- Always add to search path"
+msgstr "- Immer zum Suchpfad hinzufügen"
+
+msgid "- Never add to search path"
+msgstr "- Nie zum Suchpfad hinzufügen"
+
+msgid "- Prompt before adding"
+msgstr "- Vor dem Hinzufügen fragen"
 
 msgid "Platform settings:"
 msgstr "Kompatibilitätseinstellungen:"
@@ -919,6 +1016,21 @@ msgstr "TAR-Archive"
 
 msgid "All Files"
 msgstr "Alle Dateien"
+
+#, tcl-format
+msgid "Installing incompatible architecture of '%s'."
+msgstr "Installiere inkompatible Architektur von '%s'."
+
+msgid "Replacing library with incompatible architecture!"
+msgstr "Ersetze Bibliothek mit inkompatibler Architektur!"
+
+#, tcl-format
+msgid ""
+"Do you want to replace the library '%1$s' in '%2$s' with a version that is "
+"incompatible with your computer?"
+msgstr ""
+"Wollen Sie die Bibliothek '%1$s' in '%2$s' mit einer Version ersetzen, die "
+"inkompatibel zu Ihrem Computer ist?"
 
 #, tcl-format
 msgid "Uninstalling previous installation of '%s'"
@@ -993,11 +1105,18 @@ msgstr "Installieren"
 msgid "%s%% of download completed"
 msgstr "%s%% heruntergeladen"
 
-msgid "Enter an exact library or object name."
-msgstr "Geben Sie den vollständigen Namen einer Bibliothek/eines Objektes ein."
+msgid "Enter a library or object name."
+msgstr "Geben Sie den Namen einer Bibliothek/eines Objektes ein."
 
 msgid "e.g. 'freeverb~'"
 msgstr "z.B. 'freeverb~'"
+
+msgid "By default this will find anything that contains the search word(s)."
+msgstr "Damit wird alles gefunden, das den Suchbegriff enthält."
+
+msgid "If you enable 'exact search' mode, only exact matches are considered."
+msgstr ""
+"Wenn \"exakte Suche\" aktiviert ist, werden nur genaue Treffer angezeigt."
 
 msgid "Use the '*' wildcard to match any number of characters."
 msgstr "Sie können '*' als Platzhalter verwenden."
@@ -1046,6 +1165,9 @@ msgstr "beides"
 msgid "translations"
 msgstr "Übersetzungen"
 
+msgid "exact search"
+msgstr "exakte Suche"
+
 msgid "Only install externals uploaded by people you trust."
 msgstr "Installieren Sie nur Externals, deren Entwickler_innen Sie vertrauen."
 
@@ -1072,6 +1194,9 @@ msgstr "Suchergebnisse"
 
 msgid "Log"
 msgstr "Protokoll"
+
+msgid "Searching for all packages..."
+msgstr "Suche nach allen Paketen..."
 
 #, tcl-format
 msgid "Searching for \"%s\"..."
@@ -1115,12 +1240,12 @@ msgstr ""
 msgid "Installing to non-existent directory failed"
 msgstr "Die Installation in ein nicht-existierendes Verzeichnis schlug fehl"
 
+msgid "Directory does not exist!"
+msgstr "Verzeichnis existiert nicht!"
+
 #, tcl-format
 msgid "Unable to install to '%s'"
 msgstr "Fehler beim Installieren nach '%s'"
-
-msgid "Directory does not exist!"
-msgstr "Verzeichnis existiert nicht!"
 
 msgid "Directory is not writable!"
 msgstr "Verzeichnis ist nicht schreibbar!"
@@ -1159,6 +1284,14 @@ msgstr "[deken] Pd-Paketmanager vom Pfad %s geladen."
 #, tcl-format
 msgid "[deken] Platform detected: %s"
 msgstr "[deken] Paketarchitektur erkannt: %s"
+
+#, tcl-format
+msgid "Could not find a menu for adding '%s'"
+msgstr "Konnte kein Menü finden, um '%s' hinzuzufügen"
+
+#, tcl-format
+msgid "Downgrading %1$s to %2$s"
+msgstr "Ersetze %1$s durch ältere Version %2$s"
 
 #, tcl-format
 msgid "Searching on %s..."
@@ -1827,6 +1960,16 @@ msgstr "(Standardsprache: %s)"
 msgid "Print..."
 msgstr "Drucken..."
 
+msgid "single precision"
+msgstr "einfache Genauigkeit"
+
+msgid "double precision"
+msgstr "doppelte Genauigkeit"
+
+#, tcl-format
+msgid "%dbit-floats"
+msgstr "%dbit Zahlen"
+
 #, tcl-format
 msgid "ignoring '%s': doesn't exist"
 msgstr "'%s' wird ignoriert: existiert nicht"
@@ -1838,23 +1981,41 @@ msgstr "Über Pd"
 msgid "couldn't read \"%s\" document"
 msgstr "konnte das Dokument \"%s\" nicht lesen"
 
+msgid "New"
+msgstr "Neu"
+
+msgid "Open"
+msgstr "Öffnen"
+
+msgid "Open Recent"
+msgstr "kürzlich verwendete Dateien"
+
 msgid "Save"
 msgstr "Speichern"
 
 msgid "Save As..."
 msgstr "Speichern als..."
 
+msgid "Quit"
+msgstr "Beenden"
+
+msgid "Undo"
+msgstr "Rückgängig"
+
+msgid "Redo"
+msgstr "Wiederherstellen"
+
+msgid "Cut"
+msgstr "Ausschneiden"
+
 msgid "Paste Replace"
 msgstr "Objekte ersetzen"
 
+msgid "Select All"
+msgstr "Alles auswählen"
+
 msgid "Duplicate"
 msgstr "Duplizieren"
-
-msgid "Zoom In"
-msgstr "Vergrößern"
-
-msgid "Zoom Out"
-msgstr "Verkleinern"
 
 msgid "Tidy Up"
 msgstr "Aufräumen"
@@ -1865,32 +2026,20 @@ msgstr "Auswahl verbinden/trennen"
 msgid "Triggerize"
 msgstr "Trigger hinzufügen"
 
-msgid "Edit Mode"
-msgstr "Editiermodus"
+msgid "Zoom In"
+msgstr "Vergrößern"
 
-msgid "Undo"
-msgstr "Rückgängig"
+msgid "Zoom Out"
+msgstr "Verkleinern"
 
-msgid "Redo"
-msgstr "Wiederherstellen"
-
-msgid "New"
-msgstr "Neu"
-
-msgid "Open"
-msgstr "Öffnen"
-
-msgid "Message..."
-msgstr "Message..."
-
-msgid "Cut"
-msgstr "Ausschneiden"
-
-msgid "Select All"
-msgstr "Alles auswählen"
+msgid "Reset Zoom"
+msgstr "Vergrößerung zurücksetzen"
 
 msgid "Clear Console"
 msgstr "Konsole löschen"
+
+msgid "Edit Mode"
+msgstr "Editiermodus"
 
 msgid "Object"
 msgstr "Objekt"
@@ -1909,6 +2058,9 @@ msgstr "Symbol"
 
 msgid "Comment"
 msgstr "Kommentar"
+
+msgid "Scalar"
+msgstr "Skalar"
 
 msgid "Graph"
 msgstr "Graph"
@@ -1931,9 +2083,6 @@ msgstr "DSP aus"
 msgid "Test Audio and MIDI..."
 msgstr "Audio und MIDI testen..."
 
-msgid "Load Meter"
-msgstr "Auslastungsanzeige"
-
 msgid "Audio Settings..."
 msgstr "Audioeinstellungen..."
 
@@ -1955,8 +2104,17 @@ msgstr "Nächstes Fenster"
 msgid "Previous Window"
 msgstr "Vorheriges Fenster"
 
+msgid "Close subwindows"
+msgstr "Unterfenster schließen"
+
 msgid "Parent Window"
 msgstr "Übergeordnetes Fenster"
+
+msgid "Load Meter"
+msgstr "Auslastungsanzeige"
+
+msgid "Message..."
+msgstr "Message..."
 
 msgid "HTML Manual..."
 msgstr "HTML-Anleitung..."
@@ -1976,8 +2134,8 @@ msgstr "Nach Updates suchen"
 msgid "Report a bug"
 msgstr "Fehlerbericht erstellen"
 
-msgid "Clear Menu"
-msgstr "Menü löschen"
+msgid "Clear Recent Files"
+msgstr "Liste leeren"
 
 msgid ""
 "Delete all preferences?\n"
@@ -2010,18 +2168,15 @@ msgstr "Alle Einstellungen zurücksetzen..."
 msgid "Tabbed preferences"
 msgstr "Einstellungen mit Tabs"
 
-msgid "Open Recent"
-msgstr "Letzte Dateien öffnen"
-
-msgid "Quit"
-msgstr "Beenden"
-
 #, tcl-format
 msgid "Do you want to save the changes you made in '%s'?"
 msgstr "Änderungen in '%s' speichern?"
 
 msgid "Properties"
 msgstr "Eigenschaften"
+
+msgid "edit mode"
+msgstr "wird bearbeitet"
 
 #, tcl-format
 msgid "Accept changes to '%s'?"
@@ -2043,10 +2198,13 @@ msgid "the Pd window filtered %d lines"
 msgstr "%d Zeilen aus der Pd-Konsole gefiltert"
 
 msgid "Audio on"
-msgstr "Audio ein"
+msgstr "Audio verbunden"
 
 msgid "Audio off"
-msgstr "Audio aus"
+msgstr "Audio getrennt"
+
+msgid "Find source"
+msgstr "Gehe zur Ursache"
 
 msgid "Pd"
 msgstr "Pd"
@@ -2097,6 +2255,12 @@ msgstr "Entfernen"
 #, tcl-format
 msgid "ignoring '%s': doesn't look like a Pd file"
 msgstr "überspringe '%s': kein Pd-File"
+
+#~ msgid "Zoom New Windows"
+#~ msgstr "Neue Fenster vergrößern"
+
+#~ msgid "Clear Menu"
+#~ msgstr "Menü löschen"
 
 #~ msgid "(Tcl) MISSING CLOSE-BRACKET ']': "
 #~ msgstr "(Tcl) MISSING CLOSE-BRACKET ']': "
@@ -2195,21 +2359,17 @@ msgstr "überspringe '%s': kein Pd-File"
 #~ msgid "width:"
 #~ msgstr "Breite:"
 
-#, tcl-format
 #~ msgid "WARNING: font family '%s' not found, using default (%s)\n"
 #~ msgstr ""
 #~ "WARNUNG: Schriftart '%s' nicht gefunden, Standard wird verwendet (%s)\n"
 
-#, tcl-format
 #~ msgid "WARNING: font weight '%s' not found, using default (%s)\n"
 #~ msgstr ""
 #~ "WARNUNG: Schriftstärke '%s' nicht gefunden, Standard wird verwendet (%s)\n"
 
-#, tcl-format
 #~ msgid "couldn't create Pd documents directory: %s\n"
 #~ msgstr "konnte das Verzeichnis für Pd-Dokumente nicht erzeugen: %s\n"
 
-#, tcl-format
 #~ msgid "couldn't create \"externals\" directory in: %s\n"
 #~ msgstr "konnte kein \"externals\"-Verzeichnis in '%s' erstellen.\n"
 
@@ -2219,7 +2379,6 @@ msgstr "überspringe '%s': kein Pd-File"
 #~ msgid "Hold:"
 #~ msgstr "Haltezeit:"
 
-#, tcl-format
 #~ msgid "[deken] Start searching for externals... %s"
 #~ msgstr "[deken] starte Paketsuche... %s"
 
@@ -2232,11 +2391,9 @@ msgstr "überspringe '%s': kein Pd-File"
 #~ msgid "Install package"
 #~ msgstr "Paket installieren"
 
-#, tcl-format
 #~ msgid "installed version [%1$s] < %2$s...overwriting!"
 #~ msgstr "überschreibe die installierte Version [%1$s] mit %2$s!"
 
-#, tcl-format
 #~ msgid "installed version [%1$s] == %2$s...skipping!"
 #~ msgstr ""
 #~ "die installierte Version ist bereits am neuesten Stand [%1$s] == %2$s!"
@@ -2267,9 +2424,6 @@ msgstr "überspringe '%s': kein Pd-File"
 
 #~ msgid "Discard changes to this window??"
 #~ msgstr "Änderungen an diesem Fenster verwerfen?"
-
-#~ msgid "Close this window??"
-#~ msgstr "Dieses Fenster schließen?"
 
 #~ msgid "Input device 4:"
 #~ msgstr "Eingabegerät 4:"
@@ -2307,7 +2461,6 @@ msgstr "überspringe '%s': kein Pd-File"
 #~ msgid "Filters"
 #~ msgstr "Filter"
 
-#, tcl-format
 #~ msgid "installed version [%1$s] > %2$s...skipping!"
 #~ msgstr ""
 #~ "die installierte Version ist bereits am neuesten Stand [%1$s] == %2$s!"

@@ -25,15 +25,19 @@ namespace eval ::dialog_font:: {
 # might use apply for "stretch"
 proc ::dialog_font::do_apply {mytoplevel myfontsize stretchval whichstretch} {
     if {$mytoplevel eq ".pdwindow"} {
+        set fontsize $myfontsize
+        if {$::windowingsystem eq "aqua" && $::tcl_version >= 9.0} {
+            set fontsize -$fontsize
+        }
         foreach font [font names] {
-            font configure $font -size $myfontsize
+            font configure $font -size $fontsize
         }
         if {[winfo exists ${mytoplevel}.text]} {
             set font [lindex [${mytoplevel}.text.internal cget -font] 0]
             if { ${font} eq {} } {
                 set font $::font_family
             }
-            ${mytoplevel}.text.internal configure -font [list $font $myfontsize]
+            ${mytoplevel}.text.internal configure -font [list $font $fontsize]
 
             # try to adjust the width of the Pd-console to 80 chars
             catch {
@@ -75,8 +79,8 @@ proc ::dialog_font::do_apply {mytoplevel myfontsize stretchval whichstretch} {
         set ::pdwindow::font_size $myfontsize
 
     } else {
-        pdsend "$mytoplevel font $myfontsize $stretchval $whichstretch"
-        pdsend "$mytoplevel dirty 1"
+        pdsend [list $mytoplevel font $myfontsize $stretchval $whichstretch]
+        pdsend [list $mytoplevel dirty 1]
     }
 }
 
@@ -99,8 +103,8 @@ proc ::dialog_font::stretch_apply {gfxstub} {
         if {$stretchval == 100} {
             return
         }
-        pdsend "$gfxstub font $fontsize $stretchval $whichstretch"
-        pdsend "$gfxstub dirty 1"
+        pdsend [list $gfxstub font $fontsize $stretchval $whichstretch]
+        pdsend [list $gfxstub dirty 1]
     }
 }
 
@@ -112,7 +116,7 @@ proc ::dialog_font::apply {mytoplevel myfontsize} {
 
 proc ::dialog_font::cancel {gfxstub} {
     if {$gfxstub ne ".pdwindow"} {
-        pdsend "$gfxstub cancel"
+        pdsend [list $gfxstub cancel]
     }
     destroy .font
 }
@@ -145,13 +149,12 @@ proc ::dialog_font::pdtk_canvas_dofont {gfxstub initsize} {
     if {$fontsize < 0} {set fontsize [expr -$fontsize]}
     if {$fontsize < 8} {set fontsize 12}
     if {[winfo exists .font]} {
-        wm deiconify .font
-        raise .font
+        ::pdgui::raisewindow .font
         focus .font
         # the gfxstub stuff expects multiple font windows, we only have one,
         # so kill the new gfxstub requests as the come in.  We'll save the
         # original gfxstub for when the font panel gets closed
-        pdsend "$gfxstub cancel"
+        pdsend [list $gfxstub cancel]
     } else {
         create_dialog $gfxstub
     }
@@ -160,7 +163,7 @@ proc ::dialog_font::pdtk_canvas_dofont {gfxstub initsize} {
 
 proc ::dialog_font::create_dialog {gfxstub} {
     toplevel .font -class DialogWindow
-    .font configure -menu $::dialog_menubar
+    ::pd_menus::menubar_for_dialog .font
     .font configure -padx 10 -pady 5
     wm group .font .
     wm title .font [_ "Font"]

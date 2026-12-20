@@ -6,6 +6,7 @@
 #include <stdio.h>      /* for read/write to files */
 #include "m_pd.h"
 #include "g_canvas.h"
+#include "g_undo.h"
 #include <math.h>
 
 #ifndef M_PI
@@ -18,28 +19,44 @@
 
 #define DEF_ARRAY_COLOR -1
 
+
+/* helpers */
+
+/* the GUI sends empty names as '-',
+ * and names starting with '-' are prefixed with dash as well
+ * so here we undo this
+ */
+static t_symbol *garray_unescapit(t_symbol *s)
+{
+    if (*s->s_name == '-')
+        return (gensym(s->s_name+1));
+    return s;
+}
+
+
+
 /* --------- "pure" arrays with scalars for elements. --------------- */
 
 /* Pure arrays have no a priori graphical capabilities.
 They are instantiated by "garrays" below or can be elements of other
 scalars (g_scalar.c); their graphical behavior is defined accordingly. */
 
-t_array *array_new(t_symbol *templatesym, t_gpointer *parent)
+t_array *array_new(t_symbol *templatesym, int length, t_gpointer *parent)
 {
     t_array *x = (t_array *)getbytes(sizeof (*x));
     t_template *template;
     template = template_findbyname(templatesym);
     x->a_templatesym = templatesym;
-    x->a_n = 1;
+    x->a_n = length;
     x->a_elemsize = sizeof(t_word) * template->t_n;
-    x->a_vec = (char *)getbytes(x->a_elemsize);
+    x->a_vec = (char *)getbytes(length * x->a_elemsize);
         /* note here we blithely copy a gpointer instead of "setting" a
         new one; this gpointer isn't accounted for and needn't be since
         we'll be deleted before the thing pointed to gets deleted anyway;
         see array_free. */
     x->a_gp = *parent;
     x->a_stub = gstub_new(0, x);
-    word_init((t_word *)(x->a_vec), template, parent);
+    word_initvec((t_word *)(x->a_vec), template, parent, length);
     return (x);
 }
 
@@ -63,15 +80,8 @@ void array_resize(t_array *x, int n)
     x->a_vec = tmp;
     x->a_n = n;
     if (n > oldn)
-    {
-        char *cp = x->a_vec + elemsize * oldn;
-        int i = n - oldn;
-        for (; i--; cp += elemsize)
-        {
-            t_word *wp = (t_word *)cp;
-            word_init(wp, template, &x->a_gp);
-        }
-    }
+        word_initvec((t_word *)(x->a_vec + elemsize * oldn), template,
+            &x->a_gp, n - oldn);
     x->a_valid = ++glist_valid;
 }
 
@@ -95,11 +105,7 @@ void array_free(t_array *x)
     int i;
     t_template *scalartemplate = template_findbyname(x->a_templatesym);
     gstub_cutoff(x->a_stub);
-    for (i = 0; i < x->a_n; i++)
-    {
-        t_word *wp = (t_word *)(x->a_vec + x->a_elemsize * i);
-        word_free(wp, scalartemplate);
-    }
+    word_freevec((t_word *)x->a_vec, scalartemplate, x->a_n);
     freebytes(x->a_vec, x->a_elemsize * x->a_n);
     freebytes(x, sizeof *x);
 }
@@ -387,21 +393,63 @@ void garray_properties(t_garray *x)
         a->a_n, x->x_saveit + 2 * filestyle, 0);
 }
 
+static void garray_deleteit(t_garray *x) {
+    int wasused = x->x_usedindsp;
+    glist_delete(x->x_glist, &x->x_gobj);
+    if (wasused)
+        canvas_update_dsp();
+}
+
     /* this is called back from the dialog window to create a garray.
     The otherflag requests that we find an existing graph to put it in. */
 void glist_arraydialog(t_glist *parent, t_symbol *name, t_floatarg size,
     t_floatarg fflags, t_floatarg otherflag)
 {
+    const char *undo_name = "add array";
     t_glist *gl;
     t_garray *a;
     int flags = fflags;
+    t_atom undo[4];
+
+    name = garray_unescapit(name);
+    if(!*name->s_name) {
+        pd_error(0, "glist: cannot create array without a name");
+        return;
+    }
+
     if (size < 1)
         size = 1;
+
     if (otherflag == 0 || (!(gl = glist_findgraph(parent))))
+    {
+        undo_name = "create";
+        canvas_undo_add(parent, UNDO_SEQUENCE_START, undo_name, 0);
         gl = glist_addglist(parent, &s_, 0, 1,
             size, -1, 0, 0, 0, 0);
+        if (!canvas_undo_get(glist_getcanvas(parent))->u_doing)
+            canvas_undo_add(glist_getcanvas(parent), UNDO_CREATE, "create",
+                (void *)canvas_undo_set_create(glist_getcanvas(parent)));
+    } else {
+        canvas_undo_add(parent, UNDO_SEQUENCE_START, undo_name, 0);
+    }
     a = graph_array(gl, name, &s_float, size, flags);
+
+    SETSYMBOL(undo+0, name);
+    SETFLOAT (undo+1, size);
+    SETSYMBOL(undo+2, gensym("float"));
+    SETFLOAT (undo+3, fflags);
+    pd_undo_set_objectstate(parent, (t_pd*)gl, gensym("array"), 1, undo, 4, undo);
+    canvas_undo_add(parent, UNDO_SEQUENCE_END, undo_name, 0);
+
+    glist_redraw(gl);
     canvas_dirty(parent, 1);
+}
+
+/* remove a named array from a graph */
+void glist_removearray(t_glist *x, t_symbol *name) {
+    t_garray*a = (t_garray*)pd_findbyclass(name, garray_class);
+    if (a && x == a->x_glist)
+        garray_deleteit(a);
 }
 
     /* this is called from the properties dialog window for an existing array */
@@ -416,15 +464,26 @@ void garray_arraydialog(t_garray *x, t_symbol *name, t_floatarg fsize,
     t_float stylewas = template_getfloat(
         template_findbyname(x->x_scalar->sc_template),
             gensym("style"), x->x_scalar->sc_vec, 1);
+
+    name = garray_unescapit(name);
+    if(!*name->s_name) {
+        pd_error(0, "array: cannot create array without a name");
+        return;
+    }
+
     if (deleteit != 0)
     {
-        int wasused = x->x_usedindsp;
-        glist_delete(x->x_glist, &x->x_gobj);
-        if (wasused)
-            canvas_update_dsp();
-    }
-    else
-    {
+        const char *undo_name = "add array";
+        t_atom undo[4];
+        t_glist *gl = x->x_glist;
+        garray_deleteit(x);
+        SETSYMBOL(undo+0, name);
+        SETFLOAT (undo+1, fsize);
+        SETSYMBOL(undo+2, gensym("float"));
+        SETFLOAT (undo+3, fflags);
+        pd_undo_set_objectstate(glist_getcanvas(gl), (t_pd*)gl, gensym("array"), 4, undo, 1, undo);
+        glist_redraw(gl);
+    } else {
         long size;
         t_array *a = garray_getarray(x);
         t_template *scalartemplate;
@@ -459,6 +518,8 @@ void garray_arraydialog(t_garray *x, t_symbol *name, t_floatarg fsize,
                 gobj_vis(&x->x_glist->gl_gobj, x->x_glist->gl_owner, 0);
                 gobj_vis(&x->x_glist->gl_gobj, x->x_glist->gl_owner, 1);
             }
+                /* see garray_rename() */
+            garray_getarray(x)->a_valid = ++glist_valid;
             canvas_update_dsp();
         }
         size = fsize;
@@ -608,7 +669,8 @@ void array_getcoordinate(t_glist *glist,
 static void array_getrect(t_array *array, t_glist *glist,
     int *xp1, int *yp1, int *xp2, int *yp2)
 {
-    t_float x1 = 0x7fffffff, y1 = 0x7fffffff, x2 = -0x7fffffff, y2 = -0x7fffffff;
+    t_float x1 = 0x7fffffff, y1 = 0x7fffffff,
+        x2 = -0x7fffffff, y2 = -0x7fffffff;
     t_canvas *elemtemplatecanvas;
     t_template *elemtemplate;
     int elemsize, yonset, wonset, xonset, i;
@@ -746,6 +808,17 @@ static void garray_save(t_gobj *z, t_binbuf *b)
         x->x_name, array->a_n, &s_float,
             x->x_saveit + 2 * filestyle + 8*x->x_hidename);
     garray_savecontentsto(x, b);
+
+    if (pd_compatibilitylevel >= 52) {
+        t_float fval;
+        style = template_getfloat(
+            scalartemplate, gensym("color"), x->x_scalar->sc_vec, 1);
+        binbuf_addv(b, "ssi;", gensym("#A"), gensym("color"), style);
+
+        fval = template_getfloat(
+            scalartemplate, gensym("linewidth"), x->x_scalar->sc_vec, 1);
+        binbuf_addv(b, "ssf;", gensym("#A"), gensym("width"), fval);
+    }
 }
 
 const t_widgetbehavior garray_widgetbehavior =
@@ -860,9 +933,13 @@ int garray_getfloatarray(t_garray *x, int *size, t_float **vec)
 void garray_setsaveit(t_garray *x, int saveit)
 {
     if (x->x_saveit && !saveit)
-        post("warning: array %s: clearing save-in-patch flag",
+        logpost(x->x_glist, PD_NORMAL, "warning: array %s: clearing save-in-patch flag",
             x->x_name->s_name);
     x->x_saveit = saveit;
+}
+static void garray_saveit(t_garray *x, t_floatarg f)
+{
+    garray_setsaveit(x, (int)f);
 }
 
 /*------------------- Pd messages ------------------------ */
@@ -1076,6 +1153,7 @@ static void garray_style(t_garray *x, t_floatarg fstyle)
         scalartemplate, gensym("style"), x->x_scalar->sc_vec, 1);
     if (style != stylewas)
     {
+        t_float width;
         t_array *a = garray_getarray(x);
         if (!a)
         {
@@ -1086,10 +1164,16 @@ static void garray_style(t_garray *x, t_floatarg fstyle)
             garray_fittograph(x, a->a_n, style);
         template_setfloat(scalartemplate, gensym("style"),
             x->x_scalar->sc_vec, (t_float)style, 0);
-    #if 1
+
+        width = template_getfloat(
+            scalartemplate, gensym("linewidth"), x->x_scalar->sc_vec, 1);
+        if (style == PLOTSTYLE_POINTS && width < 2)
+            width = 2;
+        if (width < 1)
+            width = 1;
         template_setfloat(scalartemplate, gensym("linewidth"), x->x_scalar->sc_vec,
-            ((style == PLOTSTYLE_POINTS) ? 2 : 1), 1);
-    #endif
+            width, 1);
+
         garray_redraw(x);
     }
 }
@@ -1158,6 +1242,7 @@ static void garray_vis_msg(t_garray *x, t_floatarg fvis)
     /* change the name of a garray. */
 static void garray_rename(t_garray *x, t_symbol *s)
 {
+    int wasused = x->x_usedindsp;
     /* jsarlo { */
     if (x->x_listviewing)
     {
@@ -1166,7 +1251,13 @@ static void garray_rename(t_garray *x, t_symbol *s)
     /* } jsarlo */
     pd_unbind(&x->x_gobj.g_pd, x->x_realname);
     pd_bind(&x->x_gobj.g_pd, x->x_realname = x->x_name = s);
-    garray_redraw(x);
+    glist_redraw(x->x_glist);
+        /* Invalidate any existing gpointers into this array. This will
+        trigger an error message in table DSP objects that are currently
+        bound to this array, see dsparray_get_array() in d_array.c */
+    garray_getarray(x)->a_valid = ++glist_valid;
+    if (wasused)
+        canvas_update_dsp();
 }
 
 static void garray_read(t_garray *x, t_symbol *filename)
@@ -1263,16 +1354,18 @@ void garray_resize(t_garray *x, t_floatarg f)
     garray_resize_long(x, f);
 }
 
-/* ignore zoom for now */
-static void garray_zoom(t_garray *x, t_floatarg f)
-{
-}
-
 static void garray_edit(t_garray *x, t_floatarg f)
 {
     x->x_edit = (int)f;
 }
-
+static void garray_visname(t_garray *x, t_floatarg f)
+{
+    int hidewas = x->x_hidename;
+    x->x_hidename = !((int)f);
+    if (hidewas != x->x_hidename) {
+        glist_redraw(x->x_glist);
+    }
+}
 static void garray_print(t_garray *x)
 {
     t_array *array = garray_getarray(x);
@@ -1306,16 +1399,18 @@ void g_array_setup(void)
         A_FLOAT, 0);
     class_addmethod(garray_class, (t_method)garray_vis_msg, gensym("vis"),
         A_FLOAT, 0);
+    class_addmethod(garray_class, (t_method)garray_visname, gensym("visname"),
+        A_FLOAT, 0);
     class_addmethod(garray_class, (t_method)garray_rename, gensym("rename"),
         A_SYMBOL, 0);
+    class_addmethod(garray_class, (t_method)garray_saveit, gensym("keep"),
+        A_FLOAT, 0);
     class_addmethod(garray_class, (t_method)garray_read, gensym("read"),
         A_SYMBOL, A_NULL);
     class_addmethod(garray_class, (t_method)garray_write, gensym("write"),
         A_SYMBOL, A_NULL);
     class_addmethod(garray_class, (t_method)garray_doresize, gensym("resize"),
         A_FLOAT, A_NULL);
-    class_addmethod(garray_class, (t_method)garray_zoom, gensym("zoom"),
-        A_FLOAT, 0);
     class_addmethod(garray_class, (t_method)garray_edit, gensym("edit"),
         A_FLOAT, 0);
     class_addmethod(garray_class, (t_method)garray_print, gensym("print"),

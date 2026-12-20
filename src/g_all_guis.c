@@ -30,6 +30,18 @@ typedef struct _iemgui_private {
     int p_binbuf_valid;
 } t_iemgui_private;
 
+typedef enum {
+    FOREGROUND,
+    BACKGROUND,
+    LABEL,
+    UNKNOWN
+} colortype_t;
+
+#define IEM_GUI_COLOR_BACKGROUND 0xFCFCFC
+#define IEM_GUI_COLOR_FOREGROUND 0x000000
+#define IEM_GUI_COLOR_LABEL 0x000000
+
+
 /*  #define GGEE_HSLIDER_COMPATIBLE  */
 
 /* helpers */
@@ -301,7 +313,7 @@ void iemgui_all_dollararg2sym(t_iemgui *iemgui, t_symbol **srlsym)
 
 
 
-static t_symbol* color2symbol(int col) {
+static t_symbol* color2symbol(unsigned int col) {
     const int  compat = (pd_compatibilitylevel < 48) ? 1 : 0;
 
     char colname[MAXPDSTRING];
@@ -325,10 +337,10 @@ static void iemgui_all_col2save(t_iemgui *iemgui, t_symbol**bflcol)
     bflcol[2] = color2symbol(iemgui->x_lcol);
 }
 
-static int iemgui_getcolorarg(int index, int argc, t_atom*argv)
+static unsigned int iemgui_getcolorarg(int index, int argc, t_atom*argv, colortype_t ct)
 {
     if(index < 0 || index >= argc)
-        return 0;
+        goto default_color;
     if(IS_A_FLOAT(argv,index))
         return atom_getfloatarg(index, argc, argv);
     if(IS_A_SYMBOL(argv,index))
@@ -340,10 +352,23 @@ static int iemgui_getcolorarg(int index, int argc, t_atom*argv)
             return col & 0xFFFFFF;
         }
     }
+
+default_color:
+        /* LATER use THISGUI->i_*color */
+    switch(ct) {
+    case FOREGROUND:
+        return IEM_GUI_COLOR_FOREGROUND;
+    case BACKGROUND:
+        return IEM_GUI_COLOR_BACKGROUND;
+    case LABEL:
+        return IEM_GUI_COLOR_FOREGROUND;
+    default:
+        break;
+    }
     return 0;
 }
 
-static int colfromatomload(t_atom*colatom)
+static unsigned int colfromatomload(t_atom*colatom, colortype_t ct)
 {
     int color;
         /* old-fashioned color argument, either a number or symbol
@@ -356,7 +381,7 @@ static int colfromatomload(t_atom*colatom)
                 color = atoi(colatom->a_w.w_symbol->s_name);
 
         /* symbolic color */
-    else return (iemgui_getcolorarg(0, 1, colatom));
+    else return (iemgui_getcolorarg(0, 1, colatom, ct));
     if (color < 0)
     {
         color = -1 - color;
@@ -373,12 +398,12 @@ static int colfromatomload(t_atom*colatom)
 
 void iemgui_all_loadcolors(t_iemgui *iemgui, t_atom*bcol, t_atom*fcol, t_atom*lcol)
 {
-    if(bcol)iemgui->x_bcol = colfromatomload(bcol);
-    if(fcol)iemgui->x_fcol = colfromatomload(fcol);
-    if(lcol)iemgui->x_lcol = colfromatomload(lcol);
+    if(bcol)iemgui->x_bcol = colfromatomload(bcol, BACKGROUND);
+    if(fcol)iemgui->x_fcol = colfromatomload(fcol, FOREGROUND);
+    if(lcol)iemgui->x_lcol = colfromatomload(lcol, LABEL);
 }
 
-int iemgui_compatible_colorarg(int index, int argc, t_atom* argv)
+static unsigned int _iemgui_compatible_colorarg(int index, int argc, t_atom* argv, colortype_t ct)
 {
     if (index < 0 || index >= argc)
         return 0;
@@ -393,7 +418,11 @@ int iemgui_compatible_colorarg(int index, int argc, t_atom* argv)
             else
                return((-1 -col)&0xffffff);
         }
-    return iemgui_getcolorarg(index, argc, argv);
+    return iemgui_getcolorarg(index, argc, argv, ct);
+}
+unsigned int iemgui_compatible_colorarg(int index, int argc, t_atom* argv)
+{
+    return _iemgui_compatible_colorarg(index, argc, argv, UNKNOWN);
 }
 
 void iemgui_send(void *x, t_iemgui *iemgui, t_symbol *s)
@@ -462,12 +491,11 @@ void iemgui_receive(void *x, t_iemgui *iemgui, t_symbol *s)
 }
 
 static void iemgui_dolabelpos(t_object*obj, t_iemgui*iemgui) {
-    int zoom = glist_getzoom(iemgui->x_glist);
     int x0 = text_xpix((t_object *)obj, iemgui->x_glist);
     int y0 = text_ypix((t_object *)obj, iemgui->x_glist);
     int dx = iemgui->x_ldx, dy = iemgui->x_ldy;
     char tag[128];
-    sprintf(tag, "%pLABEL", obj);
+    sprintf(tag, "%p_LABEL", obj);
     if(gensym("") == iemgui->x_lab) {
         /* put empty labels where they don't create scrollbars */
         dx = 0;
@@ -475,7 +503,7 @@ static void iemgui_dolabelpos(t_object*obj, t_iemgui*iemgui) {
     }
     pdgui_vmess(0, "crs ii",
         glist_getcanvas(iemgui->x_glist), "coords", tag,
-        x0  + dx*zoom, y0 + dy*zoom);
+        x0  + dx, y0 + dy);
 }
 void iemgui_dolabel(void *x, t_iemgui *iemgui, t_symbol *s, int senditup)
 {
@@ -495,7 +523,7 @@ void iemgui_dolabel(void *x, t_iemgui *iemgui, t_symbol *s, int senditup)
         const char*label = s->s_name;
         int have_label = (s != empty);
         char tag[128];
-        sprintf(tag, "%pLABEL", x);
+        sprintf(tag, "%p_LABEL", x);
         pdgui_vmess("pdtk_text_set", "cs s",
             glist_getcanvas(iemgui->x_glist), tag,
             have_label?s->s_name:"");
@@ -519,7 +547,6 @@ void iemgui_label_pos(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *av
 
 void iemgui_label_font(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *av)
 {
-    int zoom = glist_getzoom(iemgui->x_glist);
     int f = (int)atom_getfloatarg(0, ac, av);
 
     if(f == 1) strcpy(iemgui->x_font, "helvetica");
@@ -538,9 +565,9 @@ void iemgui_label_font(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *a
     {
         char tag[128];
         t_atom fontatoms[3];
-        sprintf(tag, "%pLABEL", x);
+        sprintf(tag, "%p_LABEL", x);
         SETSYMBOL(fontatoms+0, gensym(iemgui->x_font));
-        SETFLOAT (fontatoms+1, -iemgui->x_fontsize*zoom);
+        SETFLOAT (fontatoms+1, -iemgui->x_fontsize);
         SETSYMBOL(fontatoms+2, gensym(sys_fontweight));
         pdgui_vmess(0, "crs rA",
             glist_getcanvas(iemgui->x_glist), "itemconfigure", tag,
@@ -573,7 +600,6 @@ void iemgui_size(void *x, t_iemgui *iemgui)
 
 void iemgui_delta(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *av)
 {
-    int zoom = glist_getzoom(iemgui->x_glist);
     iemgui->x_obj.te_xpix += (int)atom_getfloatarg(0, ac, av);
     iemgui->x_obj.te_ypix += (int)atom_getfloatarg(1, ac, av);
     iemgui_do_drawmove(x, iemgui);
@@ -581,7 +607,6 @@ void iemgui_delta(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *av)
 
 void iemgui_pos(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *av)
 {
-    int zoom = glist_getzoom(iemgui->x_glist);
     iemgui->x_obj.te_xpix = (int)atom_getfloatarg(0, ac, av);
     iemgui->x_obj.te_ypix = (int)atom_getfloatarg(1, ac, av);
     iemgui_do_drawmove(x, iemgui);
@@ -590,15 +615,15 @@ void iemgui_pos(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *av)
 void iemgui_color(void *x, t_iemgui *iemgui, t_symbol *s, int ac, t_atom *av)
 {
     if (ac >= 1)
-        iemgui->x_bcol = iemgui_compatible_colorarg(0, ac, av);
+        iemgui->x_bcol = _iemgui_compatible_colorarg(0, ac, av, BACKGROUND);
     if (ac == 2 && pd_compatibilitylevel < 47)
             /* old versions of Pd updated foreground and label color
             if only two args; now we do it more coherently. */
-        iemgui->x_lcol = iemgui_compatible_colorarg(1, ac, av);
+        iemgui->x_lcol = _iemgui_compatible_colorarg(1, ac, av, LABEL);
     else if (ac >= 2)
-        iemgui->x_fcol = iemgui_compatible_colorarg(1, ac, av);
+        iemgui->x_fcol = _iemgui_compatible_colorarg(1, ac, av, FOREGROUND);
     if (ac >= 3)
-        iemgui->x_lcol = iemgui_compatible_colorarg(2, ac, av);
+        iemgui->x_lcol = _iemgui_compatible_colorarg(2, ac, av, LABEL);
     if(glist_isvisible(iemgui->x_glist))
         (*iemgui->x_draw)(x, iemgui->x_glist, IEM_GUI_DRAW_MODE_CONFIG);
 }
@@ -657,29 +682,13 @@ void iemgui_save(t_iemgui *iemgui, t_symbol **srl, t_symbol**bflcol)
     iemgui_all_col2save(iemgui, bflcol);
 }
 
-    /* inform GUIs that glist's zoom is about to change.  The glist will
-    take care of x,y locations but we have to adjust width and height */
+    /* do nothing, kept for compatibility */
 void iemgui_zoom(t_iemgui *iemgui, t_floatarg zoom)
-{
-    int oldzoom = iemgui->x_glist->gl_zoom;
-    if (oldzoom < 1)
-        oldzoom = 1;
-    iemgui->x_w = (int)(iemgui->x_w)/oldzoom*(int)zoom;
-    iemgui->x_h = (int)(iemgui->x_h)/oldzoom*(int)zoom;
-}
+{}
 
-    /* when creating a new GUI from menu onto a zoomed canvas, pretend to
-    change the canvas's zoom so we'll get properly sized */
+    /* do nothing, kept for compatibility */
 void iemgui_newzoom(t_iemgui *iemgui)
-{
-    if (iemgui->x_glist->gl_zoom != 1)
-    {
-        int newzoom = iemgui->x_glist->gl_zoom;
-        iemgui->x_glist->gl_zoom = 1;
-        iemgui_zoom(iemgui, (t_floatarg)newzoom);
-        iemgui->x_glist->gl_zoom = newzoom;
-    }
-}
+{}
 
 void iemgui_properties(t_iemgui *iemgui, t_symbol **srl)
 {
@@ -738,9 +747,9 @@ int iemgui_dialog(t_iemgui *iemgui, t_symbol **srl, int argc, t_atom *argv)
     int ldy = (int)atom_getfloatarg(11, argc, argv);
     int f = (int)atom_getfloatarg(12, argc, argv);
     int fs = (int)atom_getfloatarg(13, argc, argv);
-    int bcol = (int)iemgui_getcolorarg(14, argc, argv);
-    int fcol = (int)iemgui_getcolorarg(15, argc, argv);
-    int lcol = (int)iemgui_getcolorarg(16, argc, argv);
+    int bcol = (int)iemgui_getcolorarg(14, argc, argv, BACKGROUND);
+    int fcol = (int)iemgui_getcolorarg(15, argc, argv, FOREGROUND);
+    int lcol = (int)iemgui_getcolorarg(16, argc, argv, LABEL);
     int rcv_changed=0, oldsndrcvable=0;
     int i;
 
@@ -748,25 +757,17 @@ int iemgui_dialog(t_iemgui *iemgui, t_symbol **srl, int argc, t_atom *argv)
         oldsndrcvable |= IEM_GUI_OLD_RCV_FLAG;
     if(iemgui->x_fsf.x_snd_able)
         oldsndrcvable |= IEM_GUI_OLD_SND_FLAG;
-    if(IS_A_SYMBOL(argv,7))
-        srl[0] = atom_getsymbolarg(7, argc, argv);
-    else if(IS_A_FLOAT(argv,7))
-    {
-        srl[0] = gensym("empty");
-    }
-    if(IS_A_SYMBOL(argv,8))
-        srl[1] = atom_getsymbolarg(8, argc, argv);
-    else if(IS_A_FLOAT(argv,8))
-    {
-        srl[1] = gensym("empty");
-    }
-    if(IS_A_SYMBOL(argv,9))
+    srl[0] = (argc > 7 && IS_A_SYMBOL(argv,7)) ? atom_getsymbolarg(7, argc, argv) : gensym("empty");
+    srl[1] = (argc > 8 && IS_A_SYMBOL(argv,8)) ? atom_getsymbolarg(8, argc, argv) : gensym("empty");
+    if(argc > 9 && IS_A_SYMBOL(argv,9))
         srl[2] = atom_getsymbolarg(9, argc, argv);
-    else if(IS_A_FLOAT(argv,9))
+    else if(argc > 9 && IS_A_FLOAT(argv,9))
     {
         sprintf(str, "%g", atom_getfloatarg(9, argc, argv));
         srl[2] = gensym(str);
     }
+    else
+        srl[2] = gensym("empty");
     if(init != 0) init = 1;
     iemgui->x_isa.x_loadinit = init;
     for(i=0; i<3; i++)
@@ -823,7 +824,6 @@ int iemgui_dialog(t_iemgui *iemgui, t_symbol **srl, int argc, t_atom *argv)
 void iemgui_setdialogatoms(t_iemgui *iemgui, int argc, t_atom*argv)
 {
 #define SETCOLOR(a, col) do {char color[MAXPDSTRING]; pd_snprintf(color, MAXPDSTRING-1, "#%06x", 0xffffff & col); color[MAXPDSTRING-1] = 0; SETSYMBOL(a, gensym(color));} while(0)
-    t_float zoom = iemgui->x_glist->gl_zoom;
     t_symbol *srl[3];
     int for_undo = 1;
     int i;
@@ -844,8 +844,8 @@ void iemgui_setdialogatoms(t_iemgui *iemgui, int argc, t_atom*argv)
         iemgui_properties(iemgui, srl);
     }
 
-    if(argc> 0) SETFLOAT (argv+ 0, iemgui->x_w/zoom);
-    if(argc> 1) SETFLOAT (argv+ 1, iemgui->x_h/zoom);
+    if(argc> 0) SETFLOAT (argv+ 0, iemgui->x_w);
+    if(argc> 1) SETFLOAT (argv+ 1, iemgui->x_h);
     if(argc> 5) SETFLOAT (argv+ 5, iemgui->x_isa.x_loadinit);
     if(argc> 6) SETFLOAT (argv+ 6, 1); /* num */
     if(argc> 7) SETSYMBOL(argv+ 7, srl[0]);
@@ -909,40 +909,40 @@ static void iemgui_draw_update(t_iemgui*x, t_glist*glist) {;}
 static void iemgui_draw_select(t_iemgui*x, t_glist*glist) {;}
 static void iemgui_draw_iolets(t_iemgui*x, t_glist*glist, int old_snd_rcv_flags)
 {
-    const int zoom = x->x_glist->gl_zoom;
     int xpos = text_xpix(&x->x_obj, glist);
     int ypos = text_ypix(&x->x_obj, glist);
-    int iow = IOWIDTH * zoom, ioh = IEM_GUI_IOHEIGHT * zoom;
     t_canvas *canvas = glist_getcanvas(glist);
     char tag_object[128], tag_label[128], tag[128];
     char *tags[] = {tag_object, tag};
 
     (void)old_snd_rcv_flags;
 
-    sprintf(tag_object, "%pOBJ", x);
-    sprintf(tag_label, "%pLABEL", x);
+    sprintf(tag_object, "%p_", x);
+    sprintf(tag_label, "%p_LABEL", x);
 
     /* re-create outlet */
-    sprintf(tag, "%pOUT%d", x, 0);
-    pdgui_vmess(0, "crs", canvas, "delete", tag);
+    sprintf(tag, "%p_OUT%d", x, 0);
+    pdgui_vmess("pdtk_canvas_delete", "cs", canvas, tag);
     if(!x->x_fsf.x_snd_able) {
-        pdgui_vmess(0, "crr iiii rs rS",
+        pdgui_vmess(0, "crr iiii rk rk rS",
             canvas, "create", "rectangle",
-            xpos, ypos + x->x_h + zoom - ioh, xpos + iow, ypos + x->x_h,
-            "-fill", "black",
+            xpos, ypos + x->x_h + 1 - IEM_GUI_IOHEIGHT, xpos + IOWIDTH, ypos + x->x_h,
+            "-fill", THISGUI->i_foregroundcolor,
+            "-outline", THISGUI->i_foregroundcolor,
             "-tags", 2, tags);
         /* keep label above outlet */
         pdgui_vmess(0, "crss", canvas, "lower", tag, tag_label);
     }
 
     /* re-create inlet */
-    sprintf(tag, "%pIN%d", x, 0);
-    pdgui_vmess(0, "crs", canvas, "delete", tag);
+    sprintf(tag, "%p_IN%d", x, 0);
+    pdgui_vmess("pdtk_canvas_delete", "cs", canvas, tag);
     if(!x->x_fsf.x_rcv_able) {
-        pdgui_vmess(0, "crr iiii rs rS",
+        pdgui_vmess(0, "crr iiii rk rk rS",
             canvas, "create", "rectangle",
-            xpos, ypos, xpos + iow, ypos - zoom + ioh,
-            "-fill", "black",
+            xpos, ypos, xpos + IOWIDTH, ypos - 1 + IEM_GUI_IOHEIGHT,
+            "-fill", THISGUI->i_foregroundcolor,
+            "-outline", THISGUI->i_foregroundcolor,
             "-tags", 2, tags);
         /* keep label above inlet */
         pdgui_vmess(0, "crss", canvas, "lower", tag, tag_label);
@@ -953,9 +953,9 @@ static void iemgui_draw_erase(t_iemgui* x, t_glist* glist)
 {
     t_canvas *canvas = glist_getcanvas(glist);
     char tag_object[128];
-    sprintf(tag_object, "%pOBJ", x);
+    sprintf(tag_object, "%p_", x);
 
-    pdgui_vmess(0, "crs", canvas, "delete", tag_object);
+    pdgui_vmess("pdtk_canvas_delete", "cs", canvas, tag_object);
 }
 
 static void iemgui_draw_move(t_iemgui *x, t_glist *glist)
@@ -965,8 +965,9 @@ static void iemgui_draw_move(t_iemgui *x, t_glist *glist)
     int dy = text_ypix(&x->x_obj, glist) - x->x_private->p_prevY;
 
     char tag_object[128];
-    sprintf(tag_object, "%pOBJ", x);
+    sprintf(tag_object, "%p_", x);
 
+    //pdgui_vmess("pdtk_canvas_move", "cs ii", canvas, tag_object, dx, dy);
     pdgui_vmess(0, "crs ii", canvas, "move", tag_object, dx, dy);
 }
 
@@ -1003,6 +1004,9 @@ static void iemgui_draw(t_iemgui *x, t_glist *glist, int mode)
         DRAW_FUN(config, x, glist);
         break;
     default:
+        /* skip drawing iolets if we're inside a GOP subpatch */
+        if (glist_isgraph(glist) && !glist->gl_havewindow)
+            return;
         if(x->x_private->p_widget.draw_iolets)
             x->x_private->p_widget.draw_iolets(x, glist, mode - IEM_GUI_DRAW_MODE_IO);
         else
@@ -1029,6 +1033,8 @@ void iemgui_free(t_iemgui *iemgui) {
         pd_unbind(&iemgui->x_obj.ob_pd, iemgui->x_rcv);
     pdgui_stub_deleteforkey(iemgui);
     sys_unqueuegui(iemgui);
+
+    freebytes(iemgui->x_private, sizeof(*iemgui->x_private));
 }
 
 
@@ -1050,9 +1056,9 @@ t_iemgui *iemgui_new(t_class*cls)
     iem_inttosymargs(&x->x_isa, 0);
     iem_inttofstyle(&x->x_fsf, 0);
 
-    x->x_bcol = 0xFCFCFC;
-    x->x_fcol = 0x00;
-    x->x_lcol = 0x00;
+    x->x_bcol = IEM_GUI_COLOR_BACKGROUND;
+    x->x_fcol = IEM_GUI_COLOR_FOREGROUND;
+    x->x_lcol = IEM_GUI_COLOR_LABEL;
 
     return x;
 }

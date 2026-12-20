@@ -6,15 +6,17 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pure Data 0.43\n"
 "Report-Msgid-Bugs-To: pd-dev@iem.at\n"
-"POT-Creation-Date: 2024-08-28 18:42+0200\n"
-"PO-Revision-Date: 2009-08-22 11:20+0100\n"
-"Last-Translator: Johannes Burström <johannes@ljud.org>\n"
+"POT-Creation-Date: 2026-09-03 18:02+0200\n"
+"PO-Revision-Date: 2025-08-01 09:02+0000\n"
+"Last-Translator: umläute <dev@umlaeute.mur.at>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/pure-data/pure-"
 "data/sv/>\n"
 "Language: sv\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.13-dev\n"
 "X-Poedit-Language: Swedish\n"
 "X-Poedit-Country: Sweden\n"
 "X-Poedit-SourceCharset: utf-8\n"
@@ -138,6 +140,9 @@ msgstr "Media"
 msgid "Window"
 msgstr "Fönster"
 
+msgid "Tools"
+msgstr ""
+
 msgid "Help"
 msgstr "Hjälp"
 
@@ -228,6 +233,9 @@ msgstr ""
 msgid "Use Multiple Devices"
 msgstr ""
 
+msgid "Rescan Devices"
+msgstr ""
+
 msgid "Audio System"
 msgstr ""
 
@@ -259,6 +267,56 @@ msgid "Audio Settings"
 msgstr ""
 
 msgid "Save All Settings"
+msgstr ""
+
+#, tcl-format
+msgid "Shortcut#%d"
+msgstr ""
+
+msgid ""
+"To edit a keyboard shortcut, double-click on the corresponding event (or "
+"shortcut) and type a new accelerator.\n"
+"Use right-click for a context-menu to remove shortcuts."
+msgstr ""
+
+msgid ""
+"Allow single-character shortcuts.\n"
+"DANGER: this can seriously impact the patching workflow."
+msgstr ""
+
+#, fuzzy
+msgid "Search shortcuts:"
+msgstr "Sök i"
+
+msgid "Event"
+msgstr ""
+
+msgid "Reset to previous state"
+msgstr ""
+
+msgid "Reset to defaults"
+msgstr ""
+
+msgid "Edit shortcut"
+msgstr ""
+
+msgid "Delete shortcut"
+msgstr ""
+
+msgid "Add shortcut"
+msgstr ""
+
+msgid "Delete shortcuts"
+msgstr ""
+
+msgid "Shortcut in use!"
+msgstr ""
+
+#, tcl-format
+msgid "The shortcut '%1$s' is already used for the '%2$s' event."
+msgstr ""
+
+msgid "Please remove the old shortcut before assigning it to a new event."
 msgstr ""
 
 msgid "WARNING: unknown graphme flags received in pdtk_canvas_dialog"
@@ -306,6 +364,9 @@ msgstr "Marginal:"
 #, fuzzy
 msgid "Y range: from"
 msgstr "Omfång (y), från:"
+
+msgid "Object:"
+msgstr "Objekt:"
 
 #, fuzzy
 msgid "Data Properties"
@@ -603,10 +664,6 @@ msgstr ""
 msgid "Patch Windows"
 msgstr "Huvudfönster"
 
-#, fuzzy
-msgid "Zoom New Windows"
-msgstr "Föräldrafönster"
-
 msgid "GUI Settings"
 msgstr ""
 
@@ -643,6 +700,9 @@ msgstr "Inställningar"
 #, fuzzy
 msgid "deken preferences"
 msgstr "Inställningar"
+
+msgid "keyboard shortcuts"
+msgstr ""
 
 #, fuzzy
 msgid "misc preferences"
@@ -735,6 +795,10 @@ msgid "using font: %1$s %2$s"
 msgstr ""
 
 #, tcl-format
+msgid "Ignoring non-existant plugin '%s'"
+msgstr ""
+
+#, tcl-format
 msgid "'%1$s' already loaded, ignoring: '%2$s'"
 msgstr ""
 
@@ -762,6 +826,10 @@ msgid "Pd startup failure"
 msgstr ""
 
 msgid "Failed to start Pd-core"
+msgstr ""
+
+#, tcl-format
+msgid "Default zoom level: %d%%"
 msgstr ""
 
 msgid "(Tcl) MISSING CLOSE-BRACE '}': "
@@ -873,10 +941,26 @@ msgstr ""
 msgid "Unable to rename downloaded file to '%s'"
 msgstr ""
 
+msgid "~"
+msgstr "~"
+
+#, fuzzy
+msgid "Search URLs:"
+msgstr "Sök i"
+
+msgid "Additional search URLs"
+msgstr ""
+
+msgid "Ephemeral search URLs"
+msgstr ""
+
 msgid "Create"
 msgstr ""
 
 msgid "Check"
+msgstr ""
+
+msgid "Deken Installation Target"
 msgstr ""
 
 msgid "Installation options:"
@@ -895,6 +979,15 @@ msgid "Keep package files after installation"
 msgstr ""
 
 msgid "Add newly installed libraries to Pd's search path"
+msgstr ""
+
+msgid "- Always add to search path"
+msgstr ""
+
+msgid "- Never add to search path"
+msgstr ""
+
+msgid "- Prompt before adding"
 msgstr ""
 
 msgid "Platform settings:"
@@ -948,6 +1041,19 @@ msgstr "TAR-Filer"
 #, fuzzy
 msgid "All Files"
 msgstr "Alla filer"
+
+#, tcl-format
+msgid "Installing incompatible architecture of '%s'."
+msgstr ""
+
+msgid "Replacing library with incompatible architecture!"
+msgstr ""
+
+#, tcl-format
+msgid ""
+"Do you want to replace the library '%1$s' in '%2$s' with a version that is "
+"incompatible with your computer?"
+msgstr ""
 
 #, tcl-format
 msgid "Uninstalling previous installation of '%s'"
@@ -1021,10 +1127,16 @@ msgstr ""
 msgid "%s%% of download completed"
 msgstr ""
 
-msgid "Enter an exact library or object name."
+msgid "Enter a library or object name."
 msgstr ""
 
 msgid "e.g. 'freeverb~'"
+msgstr ""
+
+msgid "By default this will find anything that contains the search word(s)."
+msgstr ""
+
+msgid "If you enable 'exact search' mode, only exact matches are considered."
 msgstr ""
 
 msgid "Use the '*' wildcard to match any number of characters."
@@ -1071,6 +1183,9 @@ msgstr ""
 msgid "translations"
 msgstr ""
 
+msgid "exact search"
+msgstr ""
+
 msgid "Only install externals uploaded by people you trust."
 msgstr ""
 
@@ -1098,6 +1213,10 @@ msgstr "Sök i"
 
 msgid "Log"
 msgstr ""
+
+#, fuzzy
+msgid "Searching for all packages..."
+msgstr "Förkasta ändringar i '%s'?"
 
 #, fuzzy, tcl-format
 msgid "Searching for \"%s\"..."
@@ -1140,11 +1259,11 @@ msgstr ""
 msgid "Installing to non-existent directory failed"
 msgstr ""
 
-#, tcl-format
-msgid "Unable to install to '%s'"
+msgid "Directory does not exist!"
 msgstr ""
 
-msgid "Directory does not exist!"
+#, tcl-format
+msgid "Unable to install to '%s'"
 msgstr ""
 
 msgid "Directory is not writable!"
@@ -1183,6 +1302,14 @@ msgstr ""
 
 #, tcl-format
 msgid "[deken] Platform detected: %s"
+msgstr ""
+
+#, tcl-format
+msgid "Could not find a menu for adding '%s'"
+msgstr ""
+
+#, tcl-format
+msgid "Downgrading %1$s to %2$s"
 msgstr ""
 
 #, fuzzy, tcl-format
@@ -1837,6 +1964,16 @@ msgstr ""
 msgid "Print..."
 msgstr "Skriv ut..."
 
+msgid "single precision"
+msgstr ""
+
+msgid "double precision"
+msgstr ""
+
+#, tcl-format
+msgid "%dbit-floats"
+msgstr ""
+
 #, tcl-format
 msgid "ignoring '%s': doesn't exist"
 msgstr ""
@@ -1848,25 +1985,41 @@ msgstr "Om Pd"
 msgid "couldn't read \"%s\" document"
 msgstr ""
 
+msgid "New"
+msgstr "Ny"
+
+msgid "Open"
+msgstr "Öppna"
+
+msgid "Open Recent"
+msgstr "Öppna senaste"
+
 msgid "Save"
 msgstr "Spara"
 
 msgid "Save As..."
 msgstr "Spara som..."
 
+msgid "Quit"
+msgstr "Avsluta"
+
+msgid "Undo"
+msgstr "Ångra"
+
+msgid "Redo"
+msgstr "Gör om"
+
+msgid "Cut"
+msgstr "Klipp ut"
+
 msgid "Paste Replace"
 msgstr ""
 
+msgid "Select All"
+msgstr "Markera allt"
+
 msgid "Duplicate"
 msgstr "Duplicera"
-
-#, fuzzy
-msgid "Zoom In"
-msgstr "Zooma"
-
-#, fuzzy
-msgid "Zoom Out"
-msgstr "Zooma"
 
 msgid "Tidy Up"
 msgstr "Städa upp"
@@ -1877,34 +2030,23 @@ msgstr ""
 msgid "Triggerize"
 msgstr ""
 
-msgid "Edit Mode"
-msgstr "Redigeringsläge"
-
-msgid "Undo"
-msgstr "Ångra"
-
-msgid "Redo"
-msgstr "Gör om"
-
-msgid "New"
-msgstr "Ny"
-
-msgid "Open"
-msgstr "Öppna"
+#, fuzzy
+msgid "Zoom In"
+msgstr "Zooma"
 
 #, fuzzy
-msgid "Message..."
-msgstr "Meddelande"
+msgid "Zoom Out"
+msgstr "Zooma"
 
-msgid "Cut"
-msgstr "Klipp ut"
-
-msgid "Select All"
-msgstr "Markera allt"
+msgid "Reset Zoom"
+msgstr ""
 
 #, fuzzy
 msgid "Clear Console"
 msgstr "Rensa konsoll"
+
+msgid "Edit Mode"
+msgstr "Redigeringsläge"
 
 msgid "Object"
 msgstr "Objekt"
@@ -1923,6 +2065,10 @@ msgstr "Symbol"
 
 msgid "Comment"
 msgstr "Kommentar"
+
+#, fuzzy
+msgid "Scalar"
+msgstr "Skala"
 
 msgid "Graph"
 msgstr "Graf"
@@ -1944,10 +2090,6 @@ msgstr "DSP av"
 
 msgid "Test Audio and MIDI..."
 msgstr "Testa ljud och MIDI..."
-
-#, fuzzy
-msgid "Load Meter"
-msgstr "Belastningsmätare"
 
 msgid "Audio Settings..."
 msgstr ""
@@ -1973,8 +2115,20 @@ msgstr "Föräldrafönster"
 msgid "Previous Window"
 msgstr "Föräldrafönster"
 
+#, fuzzy
+msgid "Close subwindows"
+msgstr "Stäng fönstret?"
+
 msgid "Parent Window"
 msgstr "Föräldrafönster"
+
+#, fuzzy
+msgid "Load Meter"
+msgstr "Belastningsmätare"
+
+#, fuzzy
+msgid "Message..."
+msgstr "Meddelande"
 
 msgid "HTML Manual..."
 msgstr "HTML-manual..."
@@ -1995,8 +2149,8 @@ msgid "Report a bug"
 msgstr ""
 
 #, fuzzy
-msgid "Clear Menu"
-msgstr "Rensa konsoll"
+msgid "Clear Recent Files"
+msgstr "Fil"
 
 msgid ""
 "Delete all preferences?\n"
@@ -2031,18 +2185,16 @@ msgstr ""
 msgid "Tabbed preferences"
 msgstr "Inställningar"
 
-msgid "Open Recent"
-msgstr "Öppna senaste"
-
-msgid "Quit"
-msgstr "Avsluta"
-
 #, tcl-format
 msgid "Do you want to save the changes you made in '%s'?"
 msgstr "Vill du spara dina ändringar i '%s'?"
 
 msgid "Properties"
 msgstr "Egenskaper"
+
+#, fuzzy
+msgid "edit mode"
+msgstr "Redigeringsläge"
 
 #, fuzzy, tcl-format
 msgid "Accept changes to '%s'?"
@@ -2066,6 +2218,10 @@ msgstr ""
 
 msgid "Audio off"
 msgstr ""
+
+#, fuzzy
+msgid "Find source"
+msgstr "Sök senaste fel"
 
 msgid "Pd"
 msgstr ""
@@ -2121,6 +2277,14 @@ msgid "ignoring '%s': doesn't look like a Pd file"
 msgstr ""
 
 #, fuzzy
+#~ msgid "Zoom New Windows"
+#~ msgstr "Föräldrafönster"
+
+#, fuzzy
+#~ msgid "Clear Menu"
+#~ msgstr "Rensa konsoll"
+
+#, fuzzy
 #~ msgid "bottom:"
 #~ msgstr "Underkant"
 
@@ -2171,6 +2335,3 @@ msgstr ""
 #, fuzzy
 #~ msgid "Filters"
 #~ msgstr "Fil"
-
-#~ msgid "Close this window??"
-#~ msgstr "Stäng fönstret?"

@@ -1,3 +1,5 @@
+#ifndef INCLUDED_M_IMP_H_
+#define INCLUDED_M_IMP_H_
 /* Copyright (c) 1997-1999 Miller Puckette.
 * For information on usage and redistribution, and for a DISCLAIMER OF ALL
 * WARRANTIES, see the file, "LICENSE.txt," in this distribution.  */
@@ -8,7 +10,7 @@ Pd, but not shared with Pd objects. */
 /* NOTE: this file describes Pd implementation details which may change
 in future releases.  The public (stable) API is in m_pd.h. */
 
-#ifndef __m_imp_h_
+#include "m_pd.h"
 
 /* the structure for a method handler ala Max */
 typedef struct _methodentry
@@ -33,6 +35,12 @@ typedef void* (*t_floatmethodr)(t_pd *x, t_float f);
 typedef void* (*t_symbolmethodr)(t_pd *x, t_symbol *s);
 typedef void* (*t_listmethodr)(t_pd *x, t_symbol *s, int argc, t_atom *argv);
 typedef void* (*t_anymethodr)(t_pd *x, t_symbol *s, int argc, t_atom *argv);
+
+typedef struct _class_data
+{
+    void *data;             /* user data */
+    t_classdatafn freefn;   /* called when the instance is destroyed */
+} t_class_data;
 
 struct _class
 {
@@ -66,7 +74,12 @@ struct _class
     unsigned int c_multichannel:1;      /* can deal with multichannel sigs */
     unsigned int c_nopromotesig:1;      /* don't promote scalars to signals */
     unsigned int c_nopromoteleft:1;     /* not even the main (left) inlet */
-    t_classfreefn c_classfreefn;    /* function to call before freeing class */
+    t_classfreefn c_classfreefn;        /* function to call before freeing class */
+#ifdef PDINSTANCE
+    t_class_data *c_data;               /* per-instance data */
+#else
+    t_class_data c_data;
+#endif
 };
 
 /* m_pd.c */
@@ -111,5 +124,4 @@ EXTERN void glob_exit(void *dummy, t_float status);
 EXTERN void glob_watchdog(void *dummy); /* glob_exit(0); */
 EXTERN void open_via_helppath(const char *name, const char *dir);
 
-#define __m_imp_h_
-#endif /* __m_imp_h_ */
+#endif /* INCLUDED_M_IMP_H_ */
