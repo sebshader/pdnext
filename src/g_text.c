@@ -1356,9 +1356,9 @@ static void text_select(t_gobj *z, t_glist *glist, int state)
             if (x->te_type == T_TEXT)
             {
                 char colorarg[COLORARG_LEN2("selected", "comment")];
-                pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-                    glist, 1, glist, "itemconfigure", buf,
-                    "-fill", canvas_colorarg(colorarg, sizeof(colorarg),
+                pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                    glist, buf, "-fill",
+                    canvas_colorarg(colorarg, sizeof(colorarg),
                         (state ? "selected" : "comment"), color));
             }
             else
@@ -1374,9 +1374,9 @@ static void text_select(t_gobj *z, t_glist *glist, int state)
                 case T_ATOM: role = "atom_box_outline"; break;
                 default: role = "obj_box_outline";
                 }
-                pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-                    glist, 1, glist, "itemconfigure", buf,
-                    "-outline", canvas_colorarg(colorarg, sizeof(colorarg),
+                pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                    glist, buf, "-outline",
+                    canvas_colorarg(colorarg, sizeof(colorarg),
                         (state ? "selected" : role), color));
             }
             glist_update_selection(glist, buf, state);
@@ -1632,18 +1632,19 @@ void text_drawborder(t_text *x, t_glist *glist,
         char fill[COLORARG_LEN("obj_box_fill")];
         char *tags[] = {tagR, "obj"};
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiii rr ri rS rs rs",
-                c, 2, c, "create", "polygon",
-                x1, y1,  x2, y1,  x2, y2,  x1, y2,
-                "-dash", pattern,
-                "-width", 1,
-                "-tags", 2, tags,
-                "-outline", canvas_colorarg(outline, sizeof(outline), dashed ?
+        {
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiii",
+                c, 2, tags, 1, 0, 1,
+                canvas_colorarg(fill, sizeof(fill),
+                    "obj_box_fill", -1),
+                canvas_colorarg(outline, sizeof(outline), dashed ?
                     "obj_box_outline_broken" : "obj_box_outline",
                         THISGUI->i_foregroundcolor),
-                "-fill", canvas_colorarg(fill, sizeof(fill),
-                    "obj_box_fill", -1));
+                x1, y1,  x2, y1,  x2, y2,  x1, y2);
+            if (dashed)
+                pdgui_vmess(0, "crs rr", c, "itemconfigure", tagR,
+                    "-dash", "-");
+        }
         else
         {
             pdgui_vmess(0, "crs iiiiiiii",
@@ -1663,17 +1664,14 @@ void text_drawborder(t_text *x, t_glist *glist,
         if (corner > 10)
             corner = 10; /* looks bad if too big */
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiiiii ri rS rs rs",
-                c, 2, c, "create", "polygon",
-                x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,
-                x2+corner, y2,  x1, y2,
-                "-width", 1,
-                "-tags", 2, tags,
-                "-outline", canvas_colorarg(outline, sizeof(outline),
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiiiiiii",
+                c, 2, tags, 1, 0, 1,
+                canvas_colorarg(fill, sizeof(fill),
+                    "msg_box_fill", -1),
+                canvas_colorarg(outline, sizeof(outline),
                     "msg_box_outline", THISGUI->i_foregroundcolor),
-                "-fill", canvas_colorarg(fill, sizeof(fill),
-                    "msg_box_fill", -1));
+                x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,
+                x2+corner, y2,  x1, y2);
         else
             pdgui_vmess(0, "crs iiiiiiiiiiii",
                 c, "coords", tagR,
@@ -1695,23 +1693,20 @@ void text_drawborder(t_text *x, t_glist *glist,
                 THISGUI->i_foregroundcolor);
         corner = ((y2-y1)/4);
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiii ri rS rs rs",
-                c, 2, c, "create", "polygon",
-                x1p, y1p,  x2-corner, y1p,  x2, y1p+corner, x2, y2,  x1p, y2,
-                "-width", 1 + grabbed,
-                "-tags", 2, tags,
-                "-outline", outline,
-                "-fill", canvas_colorarg(fill, sizeof(fill),
-                    "atom_box_fill", -1));
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiiiii",
+                c, 2, tags, 1, 0, 1 + grabbed,
+                canvas_colorarg(fill, sizeof(fill), "atom_box_fill", -1),
+                outline,
+                x1p, y1p,  x2-corner, y1p,  x2, y1p+corner, x2, y2,  x1p, y2);
         else
         {
             pdgui_vmess(0, "crs iiiiiiiiii",
                 c, "coords", tagR,
                 x1p, y1p,  x2-corner, y1p,  x2, y1p+corner,  x2, y2,  x1p, y2);
-            pdgui_vmess("pdtk_canvas::set_option_types", "ci crs ri rs",
-                c, 1, c, "itemconfigure", tagR,
-                "-width", 1 + grabbed, "-outline", outline);
+            pdgui_vmess(0, "crs ri", c, "itemconfigure", tagR,
+                "-width", 1 + grabbed);
+            pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                c, tagR, "-outline", outline);
         }
     }
     else if (x->te_type == T_ATOM ) /* list (ATOM but not float or symbol) */
@@ -1727,25 +1722,22 @@ void text_drawborder(t_text *x, t_glist *glist,
                 THISGUI->i_foregroundcolor);
         corner = ((y2-y1)/4);
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiiiii ri rS rs rs",
-                c, 2, c, "create", "polygon",
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiiiiiii",
+                c, 2, tags, 1, 0, 1 + grabbed,
+                canvas_colorarg(fill, sizeof(fill), "atom_box_fill", -1),
+                outline,
                 x1p, y1p,  x2-corner, y1p,  x2, y1p+corner,
-                x2, y2-corner,  x2-corner, y2,  x1p, y2,
-                "-width", 1 + grabbed,
-                "-tags", 2, tags,
-                "-outline", outline,
-                "-fill", canvas_colorarg(fill, sizeof(fill),
-                    "atom_box_fill", -1));
+                x2, y2-corner,  x2-corner, y2,  x1p, y2);
         else
         {
             pdgui_vmess(0, "crs iiiiiiiiiiii",
                 glist_getcanvas(glist), "coords", tagR,
                 x1p,y1p, x2-corner,y1p, x2,y1p+corner, x2,y2-corner,
                 x2-corner,y2, x1p,y2);
-            pdgui_vmess("pdtk_canvas::set_option_types", "ci crs ri rs",
-                c, 1, c, "itemconfigure", tagR,
-                "-width", 1 + grabbed, "-outline", outline);
+            pdgui_vmess(0, "crs ri", c, "itemconfigure", tagR,
+                "-width", 1 + grabbed);
+            pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                c, tagR, "-outline", outline);
         }
     }
         /* for comments, just draw a bar on RHS if unlocked; when a visible

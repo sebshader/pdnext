@@ -1030,7 +1030,12 @@ static void canvas_drawlines(t_canvas *x)
     {
         char tag[128];
         int issignal;
-        char color[COLORARG_LEN2("signal_cord", "msg_cord")];
+        char sigcolor[COLORARG_LEN("signal_cord")];
+        char msgcolor[COLORARG_LEN("msg_cord")];
+        canvas_colorarg(sigcolor, sizeof(sigcolor), "signal_cord",
+            THISGUI->i_foregroundcolor);
+        canvas_colorarg(msgcolor, sizeof(msgcolor), "msg_cord",
+            THISGUI->i_foregroundcolor);
         linetraverser_start(&t, x);
         while ((oc = linetraverser_next(&t)))
         {
@@ -1039,9 +1044,7 @@ static void canvas_drawlines(t_canvas *x)
             pdgui_vmess("pdtk_canvas_create_patchcord", "crrr is iiii",
                 glist_getcanvas(x), tag, "-", "-",
                     issignal ? 2 : 1,
-                    canvas_colorarg(color, sizeof(color),
-                        issignal ? "signal_cord" : "msg_cord",
-                        THISGUI->i_foregroundcolor),
+                    issignal ? sigcolor : msgcolor,
                     t.tr_lx1, t.tr_ly1, t.tr_lx2, t.tr_ly2);
         }
     }
@@ -2409,9 +2412,10 @@ static void glist_dorevis(t_glist *glist)
 const char *canvas_colorarg(char *buf, size_t size, const char *role,
     unsigned int color)
 {
-    if (color == (unsigned int)-1)  /* no default: empty string */
-        snprintf(buf, size, "@%s", role);
-    else snprintf(buf, size, "@%s #%06x", role, color & 0xFFFFFF);
+        /* with no default color (-1) just the role; the surplus argument
+        is ignored by snprintf */
+    snprintf(buf, size, (color == (unsigned int)-1 ? "@%s" : "@%s #%06x"),
+        role, color & 0xFFFFFF);
     return buf;
 }
 

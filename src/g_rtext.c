@@ -48,25 +48,12 @@ struct _rtext
 static void rtext_senditup(t_rtext *x, int action, int *widthp, int *heightp,
     int *indexp);
 
-    /* a GOP graph is selected as an object of its parent, not of its own
-    canvas: is this the text of such a graph? */
-static int rtext_isgopselected(t_rtext *x)
+    /* the role of the color of our text (when not selected), which the GUI
+    looks up in ::pd_colors; if there isn't one, we use the color from Pd.
+    Null if we have no role (text that isn't a box or comment, e.g. a
+    "drawnumber" which has a color of its own: see rtext_setcolor()) */
+static const char *rtext_colorrole(t_rtext *x)
 {
-    return (x->x_text && pd_class(&x->x_text->te_pd) == canvas_class &&
-        glist_isgraph((t_glist *)(x->x_text)) &&
-        ((t_glist *)(x->x_text))->gl_owner &&
-        glist_isselected(((t_glist *)(x->x_text))->gl_owner,
-            &x->x_text->te_g));
-}
-
-    /* the role of the color of our text, which the GUI looks up in
-    ::pd_colors; if there isn't one, we use the color from Pd.  Null if
-    we have no role (text that isn't a box or comment, e.g. a "drawnumber"
-    which has a color of its own: see rtext_setcolor()) */
-static const char *rtext_colorrole(t_rtext *x, int selected)
-{
-    if (selected)
-        return "selected";
     if (x->x_text)
     {
         switch (x->x_text->te_type)
@@ -677,9 +664,9 @@ static void rtext_senditup(t_rtext *x, int action, int *widthp, int *heightp,
             tcl/tk by escaping the close brace otherwise.  The GUI code
             drops the last character in the string. */
         char color[RTEXT_COLORLEN];
-        const char *role = rtext_colorrole(x, x->x_text &&
-            (glist_isselected(x->x_glist, &x->x_text->te_g) ||
-                rtext_isgopselected(x)));
+        int selected = (x->x_text &&
+            glist_isselected(x->x_glist, &x->x_text->te_g));
+        const char *role = (selected ? "selected" : rtext_colorrole(x));
         if (role)
         pdgui_vmess("pdtk_text_new", "c S ii s i s",
             canvas,
@@ -688,8 +675,7 @@ static void rtext_senditup(t_rtext *x, int action, int *widthp, int *heightp,
             tempbuf,
             guifontsize,
             canvas_colorarg(color, sizeof(color), role,
-                (!strcmp(role, "selected") ? THISGUI->i_selectcolor :
-                    x->x_color)));
+                (selected ? THISGUI->i_selectcolor : x->x_color)));
         else pdgui_vmess("pdtk_text_new", "c S ii s i k",
             canvas,
             2, tags,
@@ -793,11 +779,11 @@ void rtext_select(t_rtext *x, int state)
 {
     t_canvas *c = glist_getcanvas(x->x_glist);
     char color[RTEXT_COLORLEN];
-    const char *role = rtext_colorrole(x, state);
+    const char *role = (state ? "selected" : rtext_colorrole(x));
     if (role)
-        pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-            c, 1, c, "itemconfigure", x->x_tag,
-            "-fill", canvas_colorarg(color, sizeof(color), role,
+        pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+            c, x->x_tag, "-fill",
+            canvas_colorarg(color, sizeof(color), role,
                 (state ? THISGUI->i_selectcolor : x->x_color)));
     else pdgui_vmess(0, "crs rk", c, "itemconfigure", x->x_tag,
             "-fill", THISGUI->i_foregroundcolor);

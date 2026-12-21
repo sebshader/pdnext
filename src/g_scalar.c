@@ -408,14 +408,11 @@ static void scalar_drawselectrect(t_scalar *x, t_glist *glist, int state)
         scalar_getrect(&x->sc_gobj, glist, &x1, &y1, &x2, &y2);
         x1--; x2++; y1--; y2++;
         char color[COLORARG_LEN("selected")];
-        pdgui_vmess("pdtk_canvas::set_option_types",
-                  "ci crr iiiiiiiiii ri rs rs",
-                  c, 1, c, "create", "line",
-                  x1,y1, x1,y2, x2,y2, x2,y1, x1,y1,
-                  "-width", 0,
-                  "-tags", tag,
-                  "-fill", canvas_colorarg(color, sizeof(color),
-                      "selected", THISGUI->i_selectcolor));
+        pdgui_vmess("pdtk_canvas_create_line", "crr iis iiiiiiiiii",
+                  c, tag, "-", 0, 0,
+                  canvas_colorarg(color, sizeof(color),
+                      "selected", THISGUI->i_selectcolor),
+                  x1,y1, x1,y2, x2,y2, x2,y1, x1,y1);
     } else {
         pdgui_vmess("pdtk_canvas_delete", "cs", c, tag);
     }

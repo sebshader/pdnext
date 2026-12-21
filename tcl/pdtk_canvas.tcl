@@ -240,7 +240,12 @@ proc ::pdtk_canvas::pdtk_canvas_setcolors {mytoplevel bgcolor fgcolor {selcolor 
     set ::pdtk_canvas::colors(selection,$cv) ${selcolor}
     set ::pdtk_canvas::colors(gop,$cv) ${gopcolor}
 
-    $cv configure -background $bgcolor -insertbackground $fgcolor
+    # an empty color in ::pd_colors means "use the color from Pd"
+    set tmpbg [get_color canvas_fill $cv $bgcolor]
+    if {$tmpbg eq ""} {set tmpbg $bgcolor}
+    set tmpfg [get_color canvas_text_cursor $cv $fgcolor]
+    if {$tmpfg eq ""} {set tmpfg $fgcolor}
+    $cv configure -background $tmpbg -insertbackground $tmpfg
 }
 
 proc pdtk_canvas_saveas {mytoplevel initialfile initialdir destroyflag} {
@@ -610,33 +615,37 @@ proc ::pdtk_canvas::cleanname {name} {
 
 proc ::pdtk_canvas::cords_to_foreground {mytoplevel {state 1}} {
     if {$::pdtk_canvas::enable_cords_to_foreground} {
-        set col [${mytoplevel} cget -insertbackground]
-        set bg [scan [${mytoplevel} cget -background] #%02x%02x%02x]
-        set fg [scan ${col} #%02x%02x%02x]
-
-        if { ${col} == {} } {
-            # default highlighted color
-            set col black
-        }
-
         if { $state == 0 } {
-            # default unhighlighted color
-            set col lightgray
-            if { "${bg}" != {} && "${fg}" != {} } {
-                set k 0.83
-                set newbg {}
-                foreach b ${bg} f ${fg} {
-                    lappend newbg [expr int(${b} * ${k} + ${f} * (1 - ${k}))]
-                }
-                catch {
-                    set col [format #%02x%02x%02x {*}${newbg}]
+            # while connecting, the other cords are dimmed: use the
+            # "cord_dimmed" color if get_color gives one (so it can be
+            # overridden), else blend the cursor color into the background
+            # (or light grey if that isn't possible)
+            set dimmed [get_color cord_dimmed $mytoplevel]
+            if {$dimmed eq ""} {
+                set dimmed lightgrey
+                if {![catch {
+                        set bg [winfo rgb $mytoplevel [$mytoplevel cget -background]]
+                        set fg [winfo rgb $mytoplevel [$mytoplevel cget -insertbackground]]}]} {
+                    set k 0.83
+                    set newbg {}
+                    foreach b $bg f $fg {
+                        lappend newbg [expr {int(($b * $k + $f * (1 - $k)) / 256)}]
+                    }
+                    set dimmed [format #%02x%02x%02x {*}$newbg]
                 }
             }
-        }
-
-        foreach id [$mytoplevel find withtag {cord && !selected}] {
             # don't apply backgrounding on selected lines
-            $mytoplevel itemconfigure $id -fill $col
+            $mytoplevel itemconfigure {cord && !selected} -fill $dimmed
+        } else {
+            # put back each cord's color according to its role (the default
+            # is the foreground color, as sent by Pd)
+            if {[catch {getcolor $mytoplevel foreground} col]} {
+                set col black
+            }
+            foreach role {signal_cord msg_cord} {
+                $mytoplevel itemconfigure "$role && !selected" \
+                    -fill [get_color $role $mytoplevel $col]
+            }
         }
     }
 }
@@ -678,9 +687,14 @@ proc pdtk_canvas_create_line {canvas tag grouptag dashed width color args} {
 
 proc pdtk_canvas_create_patchcord {canvas tag grouptag unused width color args} {
     lassign $args x1 y1 x2 y2
+    # tag the cord with its color role (signal_cord or msg_cord) so that
+    # cords_to_foreground can find the right color again
+    set tags [list $tag cord]
+    if {[string index $color 0] eq "@"} {
+        lappend tags [string range [lindex $color 0] 1 end]
+    }
     # (this also takes care of curved cords if ::curve_cords is set)
-    ::pdtk_canvas::pdtk_connect $x1 $y1 $x2 $y2 $width [list $tag cord] \
-        $canvas $color
+    ::pdtk_canvas::pdtk_connect $x1 $y1 $x2 $y2 $width $tags $canvas $color
 
 }
 
@@ -696,6 +710,16 @@ proc pdtk_canvas_create_poly {canvas tag filled bezier \
         $canvas create line {*}$args \
             -width $width -smooth $bezier -fill $outlinecolor -tags $tag
     }
+}
+
+proc pdtk_canvas_create_text {canvas x y text anchor font tags color} {
+    $canvas create text $x $y -text $text -anchor $anchor -font $font \
+        -tags $tags -fill [::pdtk_canvas::color_arg $canvas $color]
+}
+
+# set one color option (e.g. -fill or -outline) of the items with a tag
+proc pdtk_canvas_configure_color {canvas tag option color} {
+    $canvas itemconfigure $tag $option [::pdtk_canvas::color_arg $canvas $color]
 }
 
 proc pdtk_canvas_configure_line {canvas tag width color} {
@@ -758,70 +782,70 @@ proc pdtk_canvas_coords {canvas tag args} {
 
 proc ::pdtk_canvas::pdtk_connect {x1 y1 x2 y2 width tags canv col} {
 # from pd-l2ork
-	if {$::curve_cords} {
-		set ymax 0;
-		set halfx [expr {($x2 - $x1)/2}]
-		set halfy [expr {($y2 - $y1)/2}]
-		set yoff [expr {abs($halfy)}]
-		if {$halfy >= 0} {
-			# second object is below the first
-			if {abs($halfx) <= 10} {
-				set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
-				if {$ymax > 10} {
-					set ymax 10
-				}
-			} else {
-				set ymax 10
-			}
-		} else {
-			# second object is above the first
-			set ymax 20
-		}
-		if {$yoff > $ymax} {
-			set yoff $ymax;
-		}
-		$canv create line $x1 $y1 $x1 [expr {$y1 + $yoff}] \
-			[expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
-			[expr {$y2 - $yoff}] $x2 $y2 -smooth 1 \
-			-width $width -tags $tags -fill [color_arg $canv $col]
-	} else {
-		# have to set smooth and splinesteps in case it changes
-		$canv create line $x1 $y1 $x2 $y2 -width $width -tags $tags \
-			-smooth 1 -splinesteps 36 -capstyle projecting \
-			-fill [color_arg $canv $col]
-	}
+    if {$::curve_cords} {
+        set ymax 0;
+        set halfx [expr {($x2 - $x1)/2}]
+        set halfy [expr {($y2 - $y1)/2}]
+        set yoff [expr {abs($halfy)}]
+        if {$halfy >= 0} {
+            # second object is below the first
+            if {abs($halfx) <= 10} {
+                set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
+                if {$ymax > 10} {
+                    set ymax 10
+                }
+            } else {
+                set ymax 10
+            }
+        } else {
+            # second object is above the first
+            set ymax 20
+        }
+        if {$yoff > $ymax} {
+            set yoff $ymax;
+        }
+        $canv create line $x1 $y1 $x1 [expr {$y1 + $yoff}] \
+            [expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
+            [expr {$y2 - $yoff}] $x2 $y2 -smooth 1 \
+            -width $width -tags $tags -fill [color_arg $canv $col]
+    } else {
+        # have to set smooth and splinesteps in case it changes
+        $canv create line $x1 $y1 $x2 $y2 -width $width -tags $tags \
+            -smooth 1 -splinesteps 36 -capstyle projecting \
+            -fill [color_arg $canv $col]
+    }
 }
 
 proc ::pdtk_canvas::pdtk_coords {x1 y1 x2 y2 tag canv} {
-	# from pd-l2ork
-	if {$::curve_cords} {
-		set ymax 0;
-		set halfx [expr {($x2 - $x1)/2}]
-		set halfy [expr {($y2 - $y1)/2}]
-		set yoff [expr {abs($halfy)}]
-		if {$halfy >= 0} {
-			# second object is below the first
-			if {abs($halfx) <= 10} {
-				set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
-				if {$ymax > 10} {
-					set ymax 10
-				}
-			} else {
-				set ymax 10
-			}
-		} else {
-			# second object is above the first
-			set ymax 20
-		}
-		if {$yoff > $ymax} {
-			set yoff $ymax;
-		}
-		${canv} coords $tag $x1 $y1 $x1 [expr {$y1 + $yoff}] \
-			[expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
-			[expr {$y2 - $yoff}] $x2 $y2
-	} else {
-		${canv} coords $tag $x1 $y1 $x2 $y2
-	}
+    # from pd-l2ork
+    if {$::curve_cords} {
+        set ymax 0;
+        set halfx [expr {($x2 - $x1)/2}]
+        set halfy [expr {($y2 - $y1)/2}]
+        set yoff [expr {abs($halfy)}]
+        if {$halfy >= 0} {
+            # second object is below the first
+            if {abs($halfx) <= 10} {
+                set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
+                if {$ymax > 10} {
+                    set ymax 10
+                }
+            } else {
+                set ymax 10
+            }
+        } else {
+            # second object is above the first
+            set ymax 20
+        }
+        if {$yoff > $ymax} {
+            set yoff $ymax;
+        }
+        ${canv} coords $tag $x1 $y1 $x1 [expr {$y1 + $yoff}] \
+            [expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
+            [expr {$y2 - $yoff}] $x2 $y2
+    } else {
+        ${canv} coords $tag $x1 $y1 $x2 $y2
+    }
 }
 
 # get color value for pd.
@@ -846,17 +870,4 @@ proc ::pdtk_canvas::color_arg {canv value} {
     }
     lassign [string range $value 1 end] role default
     return [get_color $role $canv $default]
-}
-
-# proc for configuring (color) options
-# takes a command, with list of alternating options and values to replace
-# options to replace must be at the end.  The values are "@role default"
-# (see color_arg); a value that isn't one is used as it is
-proc ::pdtk_canvas::set_option_types {canv num args} {
-    set last [expr {[llength $args] - 1}]
-    for {set i $last} {$i > [expr {$last - $num*2}]} {incr i -2} {
-        set val [color_arg $canv [lindex $args $i]]
-        set args [lreplace $args[set args {}] $i $i $val]
-    }
-    {*}$args
 }

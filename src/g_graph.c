@@ -749,15 +749,9 @@ static void graph_create_text(
     SETSYMBOL(fontatoms+0, gensym(sys_font));
     SETFLOAT (fontatoms+1, fontsize);
     SETSYMBOL(fontatoms+2, gensym(sys_fontweight));
-    pdgui_vmess("pdtk_canvas::set_option_types", "ci crr ii rs rr rA rS rs",
-              c, 1, c,
-              "create", "text",
-              posX, posY,
-              "-text", name,
-              "-anchor", anchor,
-              "-font", 3, fontatoms,
-              "-tags", numtags, tags,
-              "-fill", color);
+    pdgui_vmess("pdtk_canvas_create_text", "c ii ss A S s",
+              c, posX, posY, name, anchor,
+              3, fontatoms, numtags, tags, color);
 }
 
 static void _graph_create_name(
@@ -774,15 +768,10 @@ static void _graph_create_name(
     SETSYMBOL(fontatoms+0, gensym(sys_font));
     SETFLOAT (fontatoms+1, fontsize);
     SETSYMBOL(fontatoms+2, gensym(sys_fontweight));
-    pdgui_vmess("pdtk_canvas::set_option_types", "ci crr ii rs rr rA rS rs",
-              c, 1, c,
-              "create", "text",
-              posX, posY,
-              "-text", name,
-              "-anchor", anchor,
-              "-font", 3, fontatoms,
-              "-tags", 3, tags,
-              "-fill", canvas_colorarg(color, sizeof(color),
+    pdgui_vmess("pdtk_canvas_create_text", "c ii ss A S s",
+              c, posX, posY, name, anchor,
+              3, fontatoms, 3, tags,
+              canvas_colorarg(color, sizeof(color),
                   (state ? "selected" : "array_name"),
                   (state ? THISGUI->i_selectcolor :
                       THISGUI->i_foregroundcolor)));
@@ -825,15 +814,11 @@ static void graph_vis(t_gobj *gr, t_glist *parent_glist, int vis)
         if (vis)
         {
             char color[COLORARG_LEN("graph_open")];
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiii ri rr rS rs",
-                c, 1, c, "create", "polygon",
-                x1,y1, x1,y2, x2,y2, x2,y1, x1,y1,
-                "-width", 1,
-                "-joinstyle", "miter",
-                "-tags", 2, tags2,
-                "-fill", canvas_colorarg(color, sizeof(color),
-                    "graph_open", 0xc0c0c0));
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiiiii",
+                c, 2, tags2, 1, 0, 1,
+                canvas_colorarg(color, sizeof(color),
+                    "graph_open", 0xc0c0c0), "",
+                x1,y1, x1,y2, x2,y2, x2,y1, x1,y1);
         }
         else
             pdgui_vmess(0, "crs",
@@ -1046,10 +1031,9 @@ static void graph_displace(t_gobj *z, t_glist *glist, int dx, int dy)
             char tag[80];
             sprintf(tag, "graph%lx", (t_int)z);
             char color[COLORARG_LEN("selected")];
-            pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-                glist_getcanvas(glist), 1, glist_getcanvas(glist),
-                "itemconfigure", tag,
-                "-fill", canvas_colorarg(color, sizeof(color), "selected",
+            pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                glist_getcanvas(glist), tag, "-fill",
+                canvas_colorarg(color, sizeof(color), "selected",
                     THISGUI->i_selectcolor));
         }
     }
@@ -1074,20 +1058,19 @@ static void graph_select(t_gobj *z, t_glist *glist, int state)
             rtext_select(y, state);
 
         sprintf(tag, "%sR",  rtext_gettag(y));
-        pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-                  glist, 1,
-                  glist, "itemconfigure", tag,
-                  "-fill", canvas_colorarg(textcolor, sizeof(textcolor),
+        pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                  glist, tag, "-fill",
+                  canvas_colorarg(textcolor, sizeof(textcolor),
                       (state ? "selected" : "graph_text"), color));
         sprintf(tag, "graph%lx&&!name", (t_int)z);
-        pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-                  c, 1, c, "itemconfigure", tag,
-                  "-fill", canvas_colorarg(outlinecolor, sizeof(outlinecolor),
+        pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                  c, tag, "-fill",
+                  canvas_colorarg(outlinecolor, sizeof(outlinecolor),
                       (state ? "selected" : "graph_outline"), color));
         sprintf(tag, "graph%lx&&name", (t_int)z);
-        pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-                  c, 1, c, "itemconfigure", tag,
-                  "-fill", canvas_colorarg(namecolor, sizeof(namecolor),
+        pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                  c, tag, "-fill",
+                  canvas_colorarg(namecolor, sizeof(namecolor),
                       (state ? "selected" : "array_name"), color));
     }
 }

@@ -71,9 +71,8 @@ static void _editor_selectlinecolor(t_glist *x, const char *color, int state)
     if(!x || !x->gl_editor || !x->gl_editor->e_selectline_tag)
         return;
     sprintf(tag, "l%p", x->gl_editor->e_selectline_tag);
-    pdgui_vmess("pdtk_canvas::set_option_types", "ci crs rs",
-        x, 1, x, "itemconfigure", tag,
-        "-fill", color);
+    pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+        x, tag, "-fill", color);
     glist_update_selection(x, tag, state);
 }
 void glist_selectline(t_glist *x, t_outconnect *oc, int index1,

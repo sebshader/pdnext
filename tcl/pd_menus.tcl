@@ -151,12 +151,20 @@ proc ::pd_menus::configure_for_dialog {mytoplevel} {
 proc ::pd_menus::get_accelerator_for_event {event} {
     foreach shortcut [event info $event] {
         set accel {}
-        foreach k [split [string trim $shortcut <>] -] {
+        set seq [string trim $shortcut <>]
+        # Tk normalizes <Key-minus> to <Key--> which can't be split on "-"
+        set minus 0
+        if {[string match *-- $seq]} {
+            set seq [string range $seq 0 end-2]
+            set minus 1
+        }
+        foreach k [split $seq -] {
             foreach {longname k} [array get ::pd_menus::keynames $k] {break}
             if { $k != "" } {
                 lappend accel $k
             }
         }
+        if {$minus} {lappend accel -}
 
         if { $accel != {} } {
             return [join $accel +]

@@ -269,7 +269,6 @@ set redo_action no
 #   canvas_text_cursor comment graph_outline graph_text graph_open array_name
 #   array_values gop_box
 array set ::pd_colors {
-cord_dimmed "lightgrey"
 txt_highlight ""
 txt_highlight_front ""
 obj_box_fill ""

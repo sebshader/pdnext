@@ -1,3 +1,18 @@
+# How colors are chosen
+# ---------------------
+# Pd itself sends four colors to the GUI (foreground, background, selection
+# and GOP; see the "colors" message in pd-messages.pd) and derives the colors
+# of most canvas items from them.  Every color the GUI draws has a role name
+# (listed below).  For each one, ::pdtk_canvas::get_color decides:
+#  - if the role is set in the ::pd_colors array, that value is used;
+#  - otherwise the color sent by Pd is used.
+# So a plugin only needs to set the roles it wants to change; everything else
+# follows Pd's own "colors" message.  Roles Pd doesn't provide a color for
+# (fills, the console, [text] windows, the help browser) have
+# defaults in pd-gui.tcl.  Plugins can also redefine ::pdtk_canvas::get_color
+# itself (see the last example).
+#
+# Roles:
 # canvas_fill - the canvas (patch background)
 # canvas_text_cursor - text insertion cursor for all canvas objects
 # gop_box - the GOP rectangle (when editing GOP patches)
@@ -13,6 +28,9 @@
 # obj_box_fill - " " object box
 # signal_cord - signal cord and outline of signal inlets
 # msg_cord - message cord and outline of message inlets
+# cord_dimmed - color of the other cords while dragging a new cord (they are
+#               dimmed so the one being made stands out).  If not set, it is
+#               calculated from canvas_fill and canvas_text_cursor
 # msg_iolet - message inlet/outlet fill
 # msg_iolet_border - border/outline of message inlet
 # signal_iolet - signal inlet/outlet fill
@@ -62,6 +80,7 @@ array set ::pd_colors {
     obj_box_fill "#0B8100"
     signal_cord "blue"
     msg_cord "black"
+    cord_dimmed "dark green"
     msg_iolet "white"
     signal_iolet "blue"
     graph_outline "blue"
@@ -98,11 +117,13 @@ set ::pd_colors(txt_highlight_front) "$::pd_colors(selected)"
 set ::pd_colors(msg_iolet_border) "blue"
 set ::pd_colors(signal_iolet_border) $::pd_colors(signal_cord)
 
-# how to set individual colors
+# how to set individual colors (roles that aren't set follow Pd's colors)
 #set ::pd_colors(msg_box_fill) "white"
 #set ::pd_colors(obj_box_fill) "white"
 
 #random colors for everything
-#proc ::pdtk_canvas::get_color {type {window 0}} {
+# (type is the role, canv the canvas it is for, default the color sent by Pd
+# or empty if there is none)
+#proc ::pdtk_canvas::get_color {type {canv 0} {default {}}} {
 #	return [format #%06x [expr {int(rand() * 0xFFFFFF)}]]
 #}
