@@ -16,10 +16,7 @@ namespace eval ::helpbrowser:: {
 ################## help browser and support functions #########################
 
 proc ::helpbrowser::open_helpbrowser {} {
-    if {[winfo exists .helpbrowser.c.f]} {
-        wm deiconify .helpbrowser
-        raise .helpbrowser
-    } else {
+    if { ! [winfo exists .helpbrowser.c.f]} {
         toplevel .helpbrowser -class HelpBrowser
         wm group .helpbrowser .
         wm transient .helpbrowser
@@ -27,17 +24,18 @@ proc ::helpbrowser::open_helpbrowser {} {
         bind .helpbrowser <$::modifier-Key-w> "wm withdraw .helpbrowser"
 
         if {$::windowingsystem eq "aqua"} {
-            .helpbrowser configure -menu $::dialog_menubar
+            ::pd_menus::menubar_for_dialog .helpbrowser
         }
- 
+
         # set the maximum number of parent columns to create
         set ::helpbrowser::maxcols 4
 
         # only make x-axis scrollable
         wm resizable .helpbrowser 0 1
+        wm withdraw .helpbrowser
         ::helpbrowser::make_frame .helpbrowser
 
-        # hit up, down, or Tab after browser opens to focus on first listbox
+        # hit up, down, or tab after browser opens to focus on first listbox
         bind .helpbrowser <KeyRelease-Up> "focus .helpbrowser.c.f.root0"
         bind .helpbrowser <KeyRelease-Down> "focus .helpbrowser.c.f.root0"
 
@@ -46,8 +44,11 @@ proc ::helpbrowser::open_helpbrowser {} {
         bind .helpbrowser <$::modifier-Key-z> "break"
         bind .helpbrowser <$::modifier-Key-Z> "break"
 
+        # re-adjust size based on backing canvas
+        wm minsize .helpbrowser [winfo reqwidth .helpbrowser.c] [winfo reqheight .helpbrowser.c]
         position_over_window .helpbrowser .pdwindow
     }
+    ::pdgui::raisewindow .helpbrowser
 }
 
 # check for deleting old listboxes
@@ -72,7 +73,7 @@ proc ::helpbrowser::check_destroy {level} {
 # create the base frame and root listbox, build path references
 proc ::helpbrowser::make_frame {mytoplevel} {
     scrollbar $mytoplevel.sx -command [list $mytoplevel.c xview] \
-        -orient horizontal
+        -orient horizontal -takefocus 0
     canvas $mytoplevel.c -xscrollcommand [list $mytoplevel.sx set] \
         -highlightthickness 0
     frame $mytoplevel.c.f
@@ -109,11 +110,11 @@ proc ::helpbrowser::make_frame {mytoplevel} {
     grid columnconfigure $mytoplevel 0 -weight 1
     build_references
     make_rootlistbox
+
+    # fit canvas size to frame
     update idletasks
-    $mytoplevel.c configure -width [winfo width .helpbrowser.c.f] -height \
-        [winfo height .helpbrowser.c.f.root0]
-    # for some reason a final "update" is sometimes necessary
-    update
+    $mytoplevel.c configure -width [winfo reqwidth .helpbrowser.c.f] -height \
+        [winfo reqheight .helpbrowser.c.f.root0]
 }
 
 proc ::helpbrowser::set_listbox_colors {inbox} {
@@ -329,6 +330,9 @@ proc ::helpbrowser::make_liblistbox {dir {select true}} {
     bind $current_listbox <FocusIn> \
         "::helpbrowser::scroll_destroy %W 3"
 
+    # force display update
+    update idletasks
+
     # select first entry & update next col
     if {$select && [$current_listbox size] != "0"} {
         $current_listbox selection set 0
@@ -336,9 +340,6 @@ proc ::helpbrowser::make_liblistbox {dir {select true}} {
     }
 
     .helpbrowser.c configure -width [winfo width .helpbrowser.c.f]
-
-    # force display update
-    update idletasks
 
     return $current_listbox
 }

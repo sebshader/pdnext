@@ -27,8 +27,7 @@ proc ::dialog_path::pdtk_path_dialog {mytoplevel extrapath verbose} {
     set ::sys_verbose $verbose
     if {[winfo exists $mytoplevel]} {
         # this doesn't seem to be called...
-        wm deiconify $mytoplevel
-        raise $mytoplevel
+        ::pdgui::raisewindow ${mytoplevel}
         focus $mytoplevel
     } else {
         create_dialog $mytoplevel
@@ -243,7 +242,7 @@ proc ::dialog_path::commit {new_path} {
     set changed false
     if {"$new_path" ne "$::sys_searchpath"} {set changed true}
     set ::sys_searchpath $new_path
-    pdsend "pd path-dialog $::sys_use_stdpath $::sys_verbose [pdtk_encode $::sys_searchpath]"
+    pdsend [concat pd path-dialog $::sys_use_stdpath $::sys_verbose [pdtk_encode $::sys_searchpath]]
     if {$changed} {::helpbrowser::refresh}
 
     # save installpath

@@ -36,7 +36,7 @@ void canvas_startmotion(t_canvas *x);
 int glist_getindex(t_glist *x, t_gobj *y);
 void gatom_undarken(t_text *x);
 
-static void glist_nograb(t_glist *x)
+void glist_nograb(t_glist *x)
 {
     if (x->gl_editor)
     {
@@ -82,8 +82,8 @@ void glist_text(t_glist *gl, t_symbol *s, int argc, t_atom *argv)
         glist_noselect(gl);
         glist_nograb(gl);
         glist_getnextxy(gl, &xpix, &ypix);
-        x->te_xpix = xpix/gl->gl_zoom - 1;
-        x->te_ypix = ypix/gl->gl_zoom - 1;
+        x->te_xpix = xpix - 1;
+        x->te_ypix = ypix - 1;
         binbuf_restore(x->te_binbuf, 1, &at);
         glist_add(gl, &x->te_g);
         glist_noselect(gl);
@@ -117,6 +117,11 @@ static void canvas_error_couldntcreate(void*x, t_binbuf*b, const char*errmsg)
     buf[bufsize] = 0;
     logpost(x, PD_CRITICAL, "%s", buf);
     pd_error(x, "%s", errmsg);
+    if(x) {
+        t_atom*argv = binbuf_getvec(b);
+        t_symbol*s = atom_getsymbol(argv);
+        pdgui_vmess("::pdwindow::add_missingobject", "os", x, s->s_name);
+    }
     freebytes(buf, bufsize);
 }
 
@@ -124,7 +129,7 @@ static void canvas_objtext(t_glist *gl, int xpix, int ypix, int width,
     int selected, t_binbuf *b)
 {
     t_text *x;
-    int argc;
+    int argc, fixdsp = 0;
     t_atom *argv;
     pd_this->pd_newest = 0;
     canvas_setcurrent((t_canvas *)gl);
@@ -135,9 +140,8 @@ static void canvas_objtext(t_glist *gl, int xpix, int ypix, int width,
         if (!pd_this->pd_newest)
             x = 0;
         else if (!(x = pd_checkobject(pd_this->pd_newest)))
-        {
-            canvas_error_couldntcreate(0, b, "... didn't return a patchable object");
-        }
+            canvas_error_couldntcreate(0, b,
+                "... didn't return a patchable object");
     }
     else x = 0;
     if (!x)
@@ -158,20 +162,27 @@ static void canvas_objtext(t_glist *gl, int xpix, int ypix, int width,
         gobj_activate(&x->te_g, gl, 1);
         canvas_dirty(gl, 1);
     }
+        /* we might have just typed in a tilde object in which case we should
+        re-sort DSP, particularly if it's a switch~ */
+    else if (x && zgetfn(&x->te_pd, gensym("dsp")))
+        fixdsp = canvas_suspend_dsp();
+
     if (pd_class(&x->ob_pd) == vinlet_class)
         canvas_resortinlets(glist_getcanvas(gl));
     if (pd_class(&x->ob_pd) == voutlet_class)
         canvas_resortoutlets(glist_getcanvas(gl));
     canvas_unsetcurrent((t_canvas *)gl);
+    if (fixdsp)
+        canvas_resume_dsp(1);
 }
 
 extern int sys_noautopatch;
     /* utility routine to figure out where to put a new text box from menu
     and whether to connect to it automatically */
-static void canvas_howputnew(t_canvas *x, int *connectp, int *xpixp, int *ypixp,
-    int *indexp, int *totalp)
+static void canvas_howputnew(t_canvas *x, int *connectp,
+    int *xpixp, int *ypixp, int *indexp, int *totalp)
 {
-    float dx = 5.5 * x->gl_zoom;
+    float dx = 5.5;
     int xpix, ypix, indx = 0, nobj = 0, n2, x1, x2, y1, y2;
     int connectme = (x->gl_editor->e_selection &&
         !x->gl_editor->e_selection->sel_next && !sys_noautopatch);
@@ -207,20 +218,20 @@ static void canvas_howputnew(t_canvas *x, int *connectp, int *xpixp, int *ypixp,
                just below the one we connect from! */
         if(g) {
             gobj_getrect(g, x, &x1, &y1, &x2, &y2);
-            *xpixp = x1 / x->gl_zoom;
-            *ypixp = (y2+dx) / x->gl_zoom;  /* 5 pixels down, rounded */
+            *xpixp = x1 ;
+            *ypixp = y2 + dx;  /* 5 pixels down, rounded */
         } else {
                 /* just in case */
             glist_getnextxy(x, xpixp, ypixp);
-            *xpixp = *xpixp/x->gl_zoom - 3;
-            *ypixp = *ypixp/x->gl_zoom - 3;
+            *xpixp = *xpixp - 3;
+            *ypixp = *ypixp - 3;
         }
     }
     else
     {
         glist_getnextxy(x, xpixp, ypixp);
-        *xpixp = *xpixp/x->gl_zoom - 3;
-        *ypixp = *ypixp/x->gl_zoom - 3;
+        *xpixp = *xpixp - 3;
+        *ypixp = *ypixp - 3;
         glist_noselect(x);
     }
     *connectp = connectme;
@@ -424,24 +435,31 @@ static void message_list(t_message *x, t_symbol *s, int argc, t_atom *argv)
     binbuf_eval(x->m_text.te_binbuf, &x->m_messresponder.mr_pd, argc, argv);
 }
 
+static void message_retext(t_gobj*z, t_glist*gl)
+{
+    t_message*x = (t_message*)z;
+    if(gl->gl_editor)
+        glist_retext(gl, &x->m_text);
+}
+
 static void message_set(t_message *x, t_symbol *s, int argc, t_atom *argv)
 {
     binbuf_clear(x->m_text.te_binbuf);
     binbuf_add(x->m_text.te_binbuf, argc, argv);
-    glist_retext(x->m_glist, &x->m_text);
+    sys_queuegui(x, x->m_glist, message_retext);
 }
 
 static void message_add2(t_message *x, t_symbol *s, int argc, t_atom *argv)
 {
     binbuf_add(x->m_text.te_binbuf, argc, argv);
-    glist_retext(x->m_glist, &x->m_text);
+    sys_queuegui(x, x->m_glist, message_retext);
 }
 
 static void message_add(t_message *x, t_symbol *s, int argc, t_atom *argv)
 {
     binbuf_add(x->m_text.te_binbuf, argc, argv);
     binbuf_addsemi(x->m_text.te_binbuf);
-    glist_retext(x->m_glist, &x->m_text);
+    sys_queuegui(x, x->m_glist, message_retext);
 }
 
 static void message_addcomma(t_message *x)
@@ -449,7 +467,7 @@ static void message_addcomma(t_message *x)
     t_atom a;
     SETCOMMA(&a);
     binbuf_add(x->m_text.te_binbuf, 1, &a);
-    glist_retext(x->m_glist, &x->m_text);
+    sys_queuegui(x, x->m_glist, message_retext);
 }
 
 static void message_addsemi(t_message *x)
@@ -465,7 +483,7 @@ static void message_adddollar(t_message *x, t_floatarg f)
         n = 0;
     SETDOLLAR(&a, n);
     binbuf_add(x->m_text.te_binbuf, 1, &a);
-    glist_retext(x->m_glist, &x->m_text);
+    sys_queuegui(x, x->m_glist, message_retext);
 }
 
 static void message_adddollsym(t_message *x, t_symbol *s)
@@ -477,17 +495,16 @@ static void message_adddollsym(t_message *x, t_symbol *s)
     buf[MAXPDSTRING-1] = 0;
     SETDOLLSYM(&a, gensym(buf));
     binbuf_add(x->m_text.te_binbuf, 1, &a);
-    glist_retext(x->m_glist, &x->m_text);
+    sys_queuegui(x, x->m_glist, message_retext);
 }
 
 static void message_click(t_message *x,
     t_floatarg xpos, t_floatarg ypos, t_floatarg shift,
         t_floatarg ctrl, t_floatarg alt)
 {
-    if (glist_isvisible(x->m_glist))
+    t_rtext *y = glist_getrtext(x->m_glist, &x->m_text, 0);
+    if (glist_isvisible(x->m_glist) && y)
     {
-        /* not zooming click width for now as it gets too fat */
-        t_rtext *y = glist_findrtext(x->m_glist, &x->m_text);
         char buf[MAXPDSTRING];
         sprintf(buf, "%sR", rtext_gettag(y));
         pdgui_vmess(0, "crs ri",
@@ -502,22 +519,23 @@ static void message_click(t_message *x,
 
 static void message_tick(t_message *x)
 {
-    if (glist_isvisible(x->m_glist))
+    t_rtext *y = glist_getrtext(x->m_glist, &x->m_text, 0);
+    if (glist_isvisible(x->m_glist) && y)
     {
-        t_rtext *y = glist_findrtext(x->m_glist, &x->m_text);
         char buf[MAXPDSTRING];
         sprintf(buf, "%sR", rtext_gettag(y));
         pdgui_vmess(0, "crs ri",
             glist_getcanvas(x->m_glist),
             "itemconfigure",
             buf,
-            "-width", glist_getzoom(x->m_glist));
+            "-width", 1);
     }
 }
 
 static void message_free(t_message *x)
 {
     clock_free(x->m_clock);
+    sys_unqueuegui(x);
 }
 
 void canvas_msg(t_glist *gl, t_symbol *s, int argc, t_atom *argv)
@@ -630,15 +648,18 @@ static t_symbol *gatom_unescapit(t_symbol *s)
 static void gatom_redraw(t_gobj *client, t_glist *glist)
 {
     t_gatom *x = (t_gatom *)client;
-    if (glist->gl_editor)
+        /* use the gatom's glist (subpatch) for retext, not the parent canvas
+        that was passed in. This ensures coordinate calculations use the
+        correct glist's coordinate system. */
+    if (x->a_glist->gl_editor || glist_getcanvas(x->a_glist)->gl_editor)
         glist_retext(x->a_glist, &x->a_text);
 }
 
 static void gatom_senditup(t_gatom *x)
 {
-    if (x->a_glist->gl_editor
+    if (glist_getcanvas(x->a_glist)->gl_editor
         && gobj_shouldvis(&x->a_text.te_g, x->a_glist))
-            sys_queuegui(x, x->a_glist, gatom_redraw);
+            sys_queuegui(x, glist_getcanvas(x->a_glist), gatom_redraw);
 }
 
 static t_atom *gatom_getatom(t_gatom *x)
@@ -800,26 +821,20 @@ static void gatom_list(t_gatom *x, t_symbol *s, int argc, t_atom *argv)
     gatom_bang(x);
 }
 
-/* set border back to normal */
-static void gatom_ungrab(t_gatom *x, t_rtext *y) {
-    t_canvas *c = glist_getcanvas(x->a_glist);
-    char buf[MAXPDSTRING];
-    sprintf(buf, "%sR", rtext_gettag(y));
-    x->a_grabbed = 0;
-    pdgui_vmess("pdtk_canvas::set_option_types",
-        "ci crs ri rr",
-        c, 1, c, "itemconfigure", buf,
-        "-width", x->a_glist->gl_zoom,
-        "-outline", "atom_box_outline");
+static void gatom_reborder(t_gatom *x)
+{
+    t_rtext *y = glist_getrtext(x->a_glist, &x->a_text, 0);
+    if (y)
+        text_drawborder(&x->a_text, x->a_glist, rtext_gettag(y), 0);
 }
 
-void gatom_undarken(t_text *z)
+void gatom_undarken(t_text *x)
 {
-    if (z->te_type == T_ATOM)
+    if (x->te_type == T_ATOM)
     {
-        t_gatom *x = (t_gatom *)z;
-        x->a_doubleclicked = 0;
-        gatom_ungrab(x, glist_findrtext(x->a_glist, &x->a_text));
+        ((t_gatom *)x)->a_doubleclicked =
+            ((t_gatom *)x)->a_grabbed = 0;
+        gatom_reborder((t_gatom *)x);
     }
     else bug("gatom_undarken");
 }
@@ -831,19 +846,23 @@ void gatom_key(void *z, t_symbol *keysym, t_floatarg f)
     char *buf;
     t_atom *ap = gatom_getatom(x);
 
-    t_rtext *t = glist_findrtext(x->a_glist, &x->a_text);
+    t_rtext *t = glist_getrtext(x->a_glist, &x->a_text, 0);
+    if (!t)
+        return;
     if (c == 0 && !x->a_doubleclicked)
     {
         /* we're being notified that no more keys will come for this grab */
-        if (t == x->a_glist->gl_editor->e_textedfor)
+        if (t == glist_textedfor(x->a_glist))
             rtext_activate(t, 0);
-        gatom_ungrab(x, t);
-        gatom_redraw(&x->a_text.te_g, x->a_glist);
+        x->a_grabbed = 0;
+        gatom_reborder(x);
+            /* use canvas (parent) for GOP, which has the editor */
+        gatom_redraw(&x->a_text.te_g, glist_getcanvas(x->a_glist));
     }
     else if (c == '\n')
     {
         x->a_doubleclicked = 0;
-        if (t == x->a_glist->gl_editor->e_textedfor)
+        if (t == glist_textedfor(x->a_glist))
         {
             rtext_gettext(t, &buf, &bufsize);
             rtext_key(t, 0, gensym("End"));
@@ -866,7 +885,7 @@ void gatom_key(void *z, t_symbol *keysym, t_floatarg f)
     }
     else
     {
-        if (t != x->a_glist->gl_editor->e_textedfor)
+        if (t != glist_textedfor(x->a_glist))
         {
             rtext_activate(t, 1);
             rtext_key(t, '.', &s_);
@@ -888,7 +907,9 @@ static void gatom_motion(void *z, t_floatarg dx, t_floatarg dy,
     t_gatom *x = (t_gatom *)z;
     if (up != 0)
     {
-        t_rtext *t = glist_findrtext(x->a_glist, &x->a_text);
+        t_rtext *t = glist_getrtext(x->a_glist, &x->a_text, 0);
+        if (!t)
+            return;
         rtext_retext(t);
         if (x->a_doubleclicked)    /* double click - activate text on release */
             rtext_activate(t, 1);
@@ -897,12 +918,13 @@ static void gatom_motion(void *z, t_floatarg dx, t_floatarg dy,
     {
         t_atom *ap;
         x->a_doubleclicked = 0;
-        if (x->a_dragindex <0)
+        if (x->a_dragindex < 0)
             return;
         if (dy == 0 || x->a_dragindex < 0 ||
             x->a_dragindex >= binbuf_getnatom(x->a_text.te_binbuf)
-            || binbuf_getvec(x->a_text.te_binbuf)[x->a_dragindex].a_type != A_FLOAT)
-                return;
+            || binbuf_getvec(x->a_text.te_binbuf)[x->a_dragindex].a_type !=
+                A_FLOAT)
+                    return;
         ap = &binbuf_getvec(x->a_text.te_binbuf)[x->a_dragindex];
         if (x->a_shift)
         {
@@ -928,20 +950,6 @@ static void gatom_motion(void *z, t_floatarg dx, t_floatarg dy,
 
 int rtext_findatomfor(t_rtext *x, int xpos, int ypos);
 
-/* change to focused border */
-static void gatom_clickborder(t_gatom *x) {
-    t_glist *glist = x->a_glist;
-    t_glist *canvas_glist = glist_getcanvas(glist);
-    char buf[MAXPDSTRING];
-    sprintf(buf, "%sR", rtext_gettag(glist_findrtext(glist, &x->a_text)));
-    pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crs ri rr",
-                canvas_glist, 1, canvas_glist,
-                "itemconfigure",
-                buf, "-width", glist->gl_zoom+glist->gl_zoom,
-                "-outline", "atom_box_focus_outline");
-}
-
     /* this is called when gatom is clicked on with patch in run mode. */
 static int gatom_doclick(t_gobj *z, t_glist *gl, int xpos, int ypos,
     int shift, int alt, int dbl, int doit)
@@ -952,15 +960,9 @@ static int gatom_doclick(t_gobj *z, t_glist *gl, int xpos, int ypos,
 
     if (!doit)
         return (1);
-    t = glist_findrtext(x->a_glist, &x->a_text);
-    if (t == x->a_glist->gl_editor->e_textedfor)
-    {
-        rtext_mouse(t, xpos, ypos, (dbl ? RTEXT_DBL : RTEXT_DOWN));
-        x->a_glist->gl_editor->e_onmotion = MA_DRAGTEXT;
-        x->a_glist->gl_editor->e_xwas = xpos;
-        x->a_glist->gl_editor->e_ywas = ypos;
-        return (1);
-    }
+    x->a_dragindex = -1;
+    if (!(t = glist_getrtext(x->a_glist, &x->a_text, 0)))
+        return (0);
     if (x->a_flavor == A_FLOAT)
     {
         if (x->a_text.te_width == 1)
@@ -998,18 +1000,11 @@ static int gatom_doclick(t_gobj *z, t_glist *gl, int xpos, int ypos,
     }
     x->a_grabbed = 1;
     x->a_doubleclicked = dbl;
-    gatom_clickborder(x);
-    glist_grab(x->a_glist, &x->a_text.te_g, gatom_motion, gatom_key,
-        xpos, ypos);
+    gatom_reborder(x);
+    if (!dbl)
+        glist_grab(x->a_glist, &x->a_text.te_g, gatom_motion, gatom_key,
+            xpos, ypos);
     return (1);
-}
-
-    /* probably never used but included in case needed for compatibility */
-static void gatom_click(t_gatom *x, t_floatarg xpos, t_floatarg ypos,
-    t_floatarg shift, t_floatarg ctrl, t_floatarg alt)
-{
-    pd_error(x, "gatom_click is obsolete and may be deleted in future");
-    gatom_doclick(&x->a_text.te_g, x->a_glist, xpos, ypos, shift, ctrl, 0, 1);
 }
 
     /* message back from dialog window */
@@ -1096,29 +1091,29 @@ static int gatom_fontsize(t_gatom *x)
 static void gatom_getwherelabel(t_gatom *x, t_glist *glist, int *xp, int *yp)
 {
     int x1, y1, x2, y2;
-    int zoom = glist_getzoom(glist), fontsize = gatom_fontsize(x);
+    int fontsize = gatom_fontsize(x);
     text_getrect(&x->a_text.te_g, glist, &x1, &y1, &x2, &y2);
     if (x->a_wherelabel == ATOM_LABELLEFT)
     {
-        *xp = x1 - 3 * zoom - (
+        *xp = x1 - 3 - (
             (int)strlen(canvas_realizedollar(x->a_glist, x->a_label)->s_name) *
-                sys_zoomfontwidth(fontsize, zoom, 0));
-        *yp = y1 + 2 * zoom;
+                sys_zoomfontwidth(fontsize, 1, 0));
+        *yp = y1 + 2;
     }
     else if (x->a_wherelabel == ATOM_LABELRIGHT)
     {
-        *xp = x2 + 2 * zoom;
-        *yp = y1 + 2 * zoom;
+        *xp = x2 + 2;
+        *yp = y1 + 2;
     }
     else if (x->a_wherelabel == ATOM_LABELUP)
     {
-        *xp = x1 - 1 * zoom;
-        *yp = y1 - 1 * zoom - sys_zoomfontheight(fontsize, zoom, 0);
+        *xp = x1 - 1;
+        *yp = y1 - 1 - sys_zoomfontheight(fontsize, 1, 0);
     }
     else
     {
-        *xp = x1 - 1 * zoom;
-        *yp = y2 + 3 * zoom;
+        *xp = x1 - 1;
+        *yp = y2 + 3;
     }
 }
 
@@ -1131,11 +1126,9 @@ static void gatom_displace(t_gobj *z, t_glist *glist,
     {
         char buf[MAXPDSTRING];
         sprintf(buf, "%p.l", x);
-        pdgui_vmess(0, "crs ii",
-            glist_getcanvas(glist),
-            "move",
-            buf,
-            dx * glist->gl_zoom, dy * glist->gl_zoom);
+        pdgui_vmess("pdtk_canvas_move", "cs ii",
+            glist_getcanvas(glist), buf,
+            dx, dy);
     }
 }
 
@@ -1157,16 +1150,17 @@ static void gatom_vis(t_gobj *z, t_glist *glist, int vis)
                 "text"
             };
             gatom_getwherelabel(x, glist, &x1, &y1);
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci rcS ff s ir",
-                c, 1, "pdtk_text_new", c, 3, tags,
+            char color[COLORARG_LEN("atom_box_label")];
+            pdgui_vmess("pdtk_text_new", "cS ff s is",
+                c,
+                3, tags,
                 (double)x1, (double)y1,
                 canvas_realizedollar(x->a_glist, x->a_label)->s_name,
-                gatom_fontsize(x) * glist_getzoom(glist),
-                "atom_box_label");
+                sys_hostfontsize(gatom_fontsize(x), 1),
+                canvas_colorarg(color, sizeof(color),
+                    "atom_box_label", THISGUI->i_foregroundcolor));
         }
-        else
-            pdgui_vmess(0, "crs", c, "delete", buf);
+        else pdgui_vmess("pdtk_canvas_delete", "cs", c, buf);
     }
 }
 
@@ -1289,33 +1283,27 @@ static void text_getrect(t_gobj *z, t_glist *glist,
     int *xp1, int *yp1, int *xp2, int *yp2)
 {
     t_text *x = (t_text *)z;
+    t_rtext *y;
     int width, height, iscomment = (x->te_type == T_TEXT);
-    t_float x1, y1, x2, y2;
+    int x1, y1, x2, y2;
+    t_glist *canvas = glist_getcanvas(glist);
 
-    if (glist->gl_editor && glist->gl_editor->e_rtext)
+        /* try to get an rtext so we can learn width and height */
+    if (canvas->gl_editor && (y = glist_getrtext(glist, x, 1)))
     {
-        t_rtext *y = glist_findrtext(glist, x);
-        width = rtext_width(y);
-        height = rtext_height(y) - (iscomment << 1);
+            /* x1 and y1 might be wrong here - they're overwritten below. */
+        rtext_getrect(y, &x1, &y1, &x2, &y2);
+        width = x2 - x1;
+        height = y2 - y1 - (iscomment << 1);
     }
-        /* for number boxes, we know width and height a priori, and should
-        report them here so that graphs can get swelled to fit. */
 
+        /* for number boxes, we know width and height a priori, and should
+        report them here so that graphs can get swelled to fit, even if
+        we aren't visible yet. */
     else if (x->te_type == T_ATOM && x->te_width > 0)
     {
-        width = (x->te_width > 0 ? x->te_width : 6) * glist_fontwidth(glist);
-        height = glist_fontheight(glist);
-        if (glist_getzoom(glist) > 1)
-        {
-            /* zoom margins */
-            width += ATOM_RMARGIN * glist_getzoom(glist);
-            height += ATOM_BMARGIN * glist_getzoom(glist);
-        }
-        else
-        {
-            width += ATOM_RMARGIN;
-            height += ATOM_BMARGIN;
-        }
+        width = x->te_width * glist_fontwidth(glist) + ATOM_RMARGIN;
+        height = glist_fontheight(glist) + ATOM_BMARGIN;
     }
         /* if we're invisible we don't know our size so we just lie about
         it.  This is called on invisible boxes to establish order of inlets
@@ -1341,14 +1329,13 @@ static void text_displace(t_gobj *z, t_glist *glist,
     int dx, int dy)
 {
     t_text *x = (t_text *)z;
+    t_rtext *y;
     x->te_xpix += dx;
     x->te_ypix += dy;
-    if (glist_isvisible(glist))
+    if (glist_isvisible(glist) && (y = glist_getrtext(glist, x, 0)))
     {
-        t_rtext *y = glist_findrtext(glist, x);
-        rtext_displace(y, glist->gl_zoom * dx, glist->gl_zoom * dy);
-        text_drawborder(x, glist, rtext_gettag(y),
-            rtext_width(y), rtext_height(y), 0);
+        rtext_displace(y, dx, dy);
+        text_drawborder(x, glist, rtext_gettag(y), 0);
         canvas_fixlinesfor(glist, x);
     }
 }
@@ -1356,34 +1343,43 @@ static void text_displace(t_gobj *z, t_glist *glist,
 static void text_select(t_gobj *z, t_glist *glist, int state)
 {
     t_text *x = (t_text *)z;
-    t_rtext *y = glist_findrtext(glist, x);
-    rtext_select(y, state);
-    if (glist_isvisible(glist) && gobj_shouldvis(&x->te_g, glist))
+    t_rtext *y = glist_getrtext(glist, x, 0);
+    if (y)
     {
-        char *outline;
-        char buf[MAXPDSTRING];
-        sprintf(buf, "%sR", rtext_gettag(y));
-        if (x->te_type == T_TEXT)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crs rr",
-                glist, 1, glist,
-                "itemconfigure",
-                buf,
-                "-fill", (state? "selected" : "comment"));
-        else {
-            if (pd_class(&x->te_pd) == text_class)
-                    outline = "obj_box_outline_broken";
+        rtext_select(y, state);
+        if (glist_isvisible(glist) && gobj_shouldvis(&x->te_g, glist))
+        {
+            char buf[MAXPDSTRING];
+            unsigned int color = (state ? THISGUI->i_selectcolor :
+                THISGUI->i_foregroundcolor);
+            sprintf(buf, "%sR", rtext_gettag(y));
+            if (x->te_type == T_TEXT)
+            {
+                char colorarg[COLORARG_LEN2("selected", "comment")];
+                pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                    glist, buf, "-fill",
+                    canvas_colorarg(colorarg, sizeof(colorarg),
+                        (state ? "selected" : "comment"), color));
+            }
             else
-                switch (x->te_type) {
-                    case T_MESSAGE:    outline = "msg_box_outline"; break;
-                    case T_ATOM: outline = "atom_box_outline"; break;
-                    default: outline = "obj_box_outline";
+            {
+                    /* the longest of the roles below */
+                char colorarg[COLORARG_LEN("obj_box_outline_broken")];
+                const char *role;
+                if (pd_class(&x->te_pd) == text_class)
+                    role = "obj_box_outline_broken";
+                else switch (x->te_type)
+                {
+                case T_MESSAGE: role = "msg_box_outline"; break;
+                case T_ATOM: role = "atom_box_outline"; break;
+                default: role = "obj_box_outline";
                 }
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crs rr",
-                glist, 1,
-                glist, "itemconfigure", buf,
-                "-outline", (state? "selected" : outline));
+                pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                    glist, buf, "-outline",
+                    canvas_colorarg(colorarg, sizeof(colorarg),
+                        (state ? "selected" : role), color));
+            }
+            glist_update_selection(glist, buf, state);
         }
     }
 }
@@ -1391,8 +1387,8 @@ static void text_select(t_gobj *z, t_glist *glist, int state)
 static void text_activate(t_gobj *z, t_glist *glist, int state)
 {
     t_text *x = (t_text *)z;
-    t_rtext *y = glist_findrtext(glist, x);
-    if (z->g_pd != gatom_class)
+    t_rtext *y = glist_getrtext(glist, x, 0);
+    if (y)
         rtext_activate(y, state);
 }
 
@@ -1405,20 +1401,20 @@ static void text_delete(t_gobj *z, t_glist *glist)
 static void text_vis(t_gobj *z, t_glist *glist, int vis)
 {
     t_text *x = (t_text *)z;
+    t_rtext *y;
     if (vis)
     {
-        if (gobj_shouldvis(&x->te_g, glist))
+        if (gobj_shouldvis(&x->te_g, glist) &&
+            (y = glist_getrtext(glist, x, 0)))
         {
-            t_rtext *y = glist_findrtext(glist, x);
-            text_drawborder(x, glist, rtext_gettag(y),
-                rtext_width(y), rtext_height(y), 1);
+            text_drawborder(x, glist, rtext_gettag(y), 1);
             rtext_draw(y);
         }
     }
     else
     {
-        t_rtext *y = glist_findrtext(glist, x);
-        if (gobj_shouldvis(&x->te_g, glist))
+        if (gobj_shouldvis(&x->te_g, glist) &&
+            (y = glist_getrtext(glist, x, 0)))
         {
             text_eraseborder(x, glist, rtext_gettag(y));
             rtext_erase(y);
@@ -1555,14 +1551,20 @@ void glist_drawiofor(t_glist *glist, t_object *ob, int firsttime,
 {
     int n = obj_noutlets(ob), nplus = (n == 1 ? 1 : n-1), i;
     int width = x2 - x1;
-    int iow = IOWIDTH * glist->gl_zoom;
-    int ih = IHEIGHT * glist->gl_zoom, oh = OHEIGHT * glist->gl_zoom;
+    int iow = IOWIDTH;
+    int ih = IHEIGHT, oh = OHEIGHT;
     int issignal;
     t_canvas *c = glist_getcanvas(glist);
+    char fill[COLORARG_LEN2("signal_iolet", "msg_iolet")];
+    char border[COLORARG_LEN2("signal_iolet_border", "msg_iolet_border")];
     char *tags[2];
     char tagbuf[128];
 
-    /* draw over border, so assume border width = 1 pixel * glist->gl_zoom */
+    /* skip drawing iolets if we're inside a GOP subpatch */
+    if (glist_isgraph(glist) && !glist->gl_havewindow)
+        return;
+
+    /* draw over border, so assume border width = 1 pixel */
     for (i = 0; i < n; i++)
     {
         int onset = x1 + (width - iow) * i / nplus;
@@ -1571,17 +1573,19 @@ void glist_drawiofor(t_glist *glist, t_object *ob, int firsttime,
         tags[1] = "outlet";
         if (firsttime) {
             issignal = obj_issignaloutlet(ob,i);
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiii rS rr rr",
-                c, 2, c, "create", "rectangle",
-                onset, y2 - oh + glist->gl_zoom, onset + iow, y2,
-                "-tags", (int)(sizeof(tags)/sizeof(*tags)), tags,
-                "-fill", (issignal ? "signal_iolet" : "msg_iolet"),
-                "-outline", (issignal ? "signal_iolet_border" : "msg_iolet_border"));
+            pdgui_vmess("pdtk_canvas_create_rect", "crri ss iiii",
+                c, tagbuf, "-", 1,
+                canvas_colorarg(fill, sizeof(fill),
+                    issignal ? "signal_iolet" : "msg_iolet",
+                    THISGUI->i_foregroundcolor),
+                canvas_colorarg(border, sizeof(border), issignal ?
+                    "signal_iolet_border" : "msg_iolet_border",
+                        THISGUI->i_foregroundcolor),
+                onset, y2 - oh + 1, onset + iow, y2);
         } else
             pdgui_vmess(0, "crs iiii",
                 glist_getcanvas(glist), "coords", tagbuf,
-                onset, y2 - oh + glist->gl_zoom, onset + iow, y2);
+                onset, y2 - oh + 1, onset + iow, y2);
     }
     n = obj_ninlets(ob);
     nplus = (n == 1 ? 1 : n-1);
@@ -1593,22 +1597,24 @@ void glist_drawiofor(t_glist *glist, t_object *ob, int firsttime,
         tags[1] = "inlet";
         if (firsttime) {
             issignal = obj_issignalinlet(ob,i);
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiii rS rr rr",
-                c, 2, c, "create", "rectangle",
-                onset, y1, onset + iow, y1 + ih - glist->gl_zoom,
-                "-tags", (int)(sizeof(tags)/sizeof(*tags)), tags,
-                "-fill", (issignal ? "signal_iolet" : "msg_iolet"),
-                "-outline", (issignal ? "signal_iolet_border" : "msg_iolet_border"));
+            pdgui_vmess("pdtk_canvas_create_rect", "crri ss iiii",
+                c, tagbuf, "-", 1,
+                canvas_colorarg(fill, sizeof(fill),
+                    issignal ? "signal_iolet" : "msg_iolet",
+                    THISGUI->i_foregroundcolor),
+                canvas_colorarg(border, sizeof(border), issignal ?
+                    "signal_iolet_border" : "msg_iolet_border",
+                        THISGUI->i_foregroundcolor),
+                onset, y1, onset + iow, y1 + ih - 1);
         } else
             pdgui_vmess(0, "crs iiii",
                 glist_getcanvas(glist), "coords", tagbuf,
-                onset, y1, onset + iow, y1 + ih - glist->gl_zoom);
+                onset, y1, onset + iow, y1 + ih - 1);
     }
 }
 
 void text_drawborder(t_text *x, t_glist *glist,
-    const char *tag, int width2, int height2, int firsttime)
+    const char *tag, int firsttime)
 {
     t_object *ob;
     t_canvas *c = glist_getcanvas(glist);
@@ -1620,28 +1626,25 @@ void text_drawborder(t_text *x, t_glist *glist,
     height = y2 - y1;
     if (x->te_type == T_OBJECT)
     {
-        char *pattern; char *outline;
+        int dashed = (pd_class(&x->te_pd) == text_class);
+        char *pattern = (dashed ? "-" : "\"\"");
+        char outline[COLORARG_LEN("obj_box_outline_broken")];
+        char fill[COLORARG_LEN("obj_box_fill")];
         char *tags[] = {tagR, "obj"};
-        if (pd_class(&x->te_pd) == text_class)
-        {
-            pattern = "-";
-            outline = "obj_box_outline_broken";
-        }
-        else
-        {
-            pattern = "\"\"";
-            outline = "obj_box_outline";
-        }
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiii rr ri rS rr rr",
-                c, 2, c, "create", "polygon",
-                x1, y1,  x2, y1,  x2, y2,  x1, y2,
-                "-dash", pattern,
-                "-width", glist->gl_zoom,
-                "-tags", 2, tags,
-                "-outline", outline,
-                "-fill", "obj_box_fill");
+        {
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiii",
+                c, 2, tags, 1, 0, 1,
+                canvas_colorarg(fill, sizeof(fill),
+                    "obj_box_fill", -1),
+                canvas_colorarg(outline, sizeof(outline), dashed ?
+                    "obj_box_outline_broken" : "obj_box_outline",
+                        THISGUI->i_foregroundcolor),
+                x1, y1,  x2, y1,  x2, y2,  x1, y2);
+            if (dashed)
+                pdgui_vmess(0, "crs rr", c, "itemconfigure", tagR,
+                    "-dash", "-");
+        }
         else
         {
             pdgui_vmess(0, "crs iiiiiiii",
@@ -1655,75 +1658,86 @@ void text_drawborder(t_text *x, t_glist *glist,
     else if (x->te_type == T_MESSAGE)
     {
         char *tags[] = {tagR, "msg"};
+        char outline[COLORARG_LEN("msg_box_outline")];
+        char fill[COLORARG_LEN("msg_box_fill")];
         corner = ((y2-y1)/4);
-        if (corner > 10*glist->gl_zoom)
-            corner = 10*glist->gl_zoom; /* looks bad if too big */
+        if (corner > 10)
+            corner = 10; /* looks bad if too big */
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiiiii ri rS rr rr",
-                c, 2, c, "create", "polygon",
-                x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,  x2+corner, y2,  x1, y2,
-                "-width", glist->gl_zoom,
-                "-tags", 2, tags,
-                "-fill", "msg_box_fill",
-                "-outline", "msg_box_outline");
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiiiiiii",
+                c, 2, tags, 1, 0, 1,
+                canvas_colorarg(fill, sizeof(fill),
+                    "msg_box_fill", -1),
+                canvas_colorarg(outline, sizeof(outline),
+                    "msg_box_outline", THISGUI->i_foregroundcolor),
+                x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,
+                x2+corner, y2,  x1, y2);
         else
             pdgui_vmess(0, "crs iiiiiiiiiiii",
                 c, "coords", tagR,
-                x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,  x2+corner, y2,  x1, y2);
+                x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,
+                x2+corner, y2,  x1, y2);
     }
     else if (x->te_type == T_ATOM && (((t_gatom *)x)->a_flavor == A_FLOAT ||
            ((t_gatom *)x)->a_flavor == A_SYMBOL))
     {
             /* number or symbol */
-        int grabbed = glist->gl_zoom * ((t_gatom *)x)->a_grabbed;
+        int grabbed = ((t_gatom *)x)->a_grabbed;
         int x1p = x1 + grabbed, y1p = y1 + grabbed;
         char *tags[] = {tagR, "atom"};
+        char outline[COLORARG_LEN2("atom_box_focus_outline",
+            "atom_box_outline")];
+        char fill[COLORARG_LEN("atom_box_fill")];
+        canvas_colorarg(outline, sizeof(outline), grabbed ?
+            "atom_box_focus_outline" : "atom_box_outline",
+                THISGUI->i_foregroundcolor);
         corner = ((y2-y1)/4);
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiii ri rS rr rr",
-                c, 2, c, "create", "polygon",
-                x1p, y1p,  x2-corner, y1p,  x2, y1p+corner, x2, y2,  x1p, y2,
-                "-width", glist->gl_zoom+grabbed,
-                "-tags", 2, tags,
-                "-outline", ((t_gatom *)x)->a_grabbed ?
-                    "atom_box_focus_outline" : "atom_box_outline",
-                "-fill", "atom_box_fill");
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiiiii",
+                c, 2, tags, 1, 0, 1 + grabbed,
+                canvas_colorarg(fill, sizeof(fill), "atom_box_fill", -1),
+                outline,
+                x1p, y1p,  x2-corner, y1p,  x2, y1p+corner, x2, y2,  x1p, y2);
         else
         {
             pdgui_vmess(0, "crs iiiiiiiiii",
                 c, "coords", tagR,
                 x1p, y1p,  x2-corner, y1p,  x2, y1p+corner,  x2, y2,  x1p, y2);
-            pdgui_vmess(0, "crs ri",
-                c, "itemconfigure", tagR,
-                "-width", glist->gl_zoom+grabbed);
+            pdgui_vmess(0, "crs ri", c, "itemconfigure", tagR,
+                "-width", 1 + grabbed);
+            pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                c, tagR, "-outline", outline);
         }
     }
     else if (x->te_type == T_ATOM ) /* list (ATOM but not float or symbol) */
     {
-        int grabbed = glist->gl_zoom * ((t_gatom *)x)->a_grabbed;
+        int grabbed = ((t_gatom *)x)->a_grabbed;
         int x1p = x1 + grabbed, y1p = y1 + grabbed;
         char *tags[] = {tagR, "atom"};
+        char outline[COLORARG_LEN2("atom_box_focus_outline",
+            "atom_box_outline")];
+        char fill[COLORARG_LEN("atom_box_fill")];
+        canvas_colorarg(outline, sizeof(outline), grabbed ?
+            "atom_box_focus_outline" : "atom_box_outline",
+                THISGUI->i_foregroundcolor);
         corner = ((y2-y1)/4);
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiiiiiiiiiii ri rS rr rr",
-                c, 2, c, "create", "polygon",
-                x1p, y1p,  x2-corner, y1p,  x2, y1p+corner,  x2, y2-corner,  x2-corner, y2,  x1p, y2,
-                "-width", glist->gl_zoom+grabbed,
-                "-tags", 2, tags,
-                "-outline", ((t_gatom *)x)->a_grabbed ?
-                    "atom_box_focus_outline" : "atom_box_outline",
-                "-fill", "atom_box_fill");
+            pdgui_vmess("pdtk_canvas_create_poly", "cS ii i ss iiiiiiiiiiii",
+                c, 2, tags, 1, 0, 1 + grabbed,
+                canvas_colorarg(fill, sizeof(fill), "atom_box_fill", -1),
+                outline,
+                x1p, y1p,  x2-corner, y1p,  x2, y1p+corner,
+                x2, y2-corner,  x2-corner, y2,  x1p, y2);
         else
         {
             pdgui_vmess(0, "crs iiiiiiiiiiii",
                 glist_getcanvas(glist), "coords", tagR,
-                x1p,y1p, x2-corner,y1p, x2,y1p+corner, x2,y2-corner, x2-corner,y2, x1p,y2);
-            pdgui_vmess(0, "crs ri",
-                glist_getcanvas(glist), "itemconfigure", tagR,
-                "-width", glist->gl_zoom+grabbed);
+                x1p,y1p, x2-corner,y1p, x2,y1p+corner, x2,y2-corner,
+                x2-corner,y2, x1p,y2);
+            pdgui_vmess(0, "crs ri", c, "itemconfigure", tagR,
+                "-width", 1 + grabbed);
+            pdgui_vmess("pdtk_canvas_configure_color", "cs rs",
+                c, tagR, "-outline", outline);
         }
     }
         /* for comments, just draw a bar on RHS if unlocked; when a visible
@@ -1731,14 +1745,15 @@ void text_drawborder(t_text *x, t_glist *glist,
         locked we erase them all via the annoying "commentbar" tag. */
     else if (x->te_type == T_TEXT && glist->gl_edit)
     {
-        char *tags[] = {tagR, "commentbar"};
         if (firsttime)
-            pdgui_vmess("pdtk_canvas::set_option_types",
-                "ci crr iiii rS rr",
-                c, 1, c, "create", "line",
-                x2, y1,  x2, y2,
-                "-tags", 2, tags,
-                "-fill", "comment");
+        {
+            char color[COLORARG_LEN("comment")];
+            pdgui_vmess("pdtk_canvas_create_line", "crr iis iiii",
+                c, tagR, "-",
+                0, 1, canvas_colorarg(color, sizeof(color),
+                    "comment", THISGUI->i_foregroundcolor),
+                x2, y1,  x2, y2);
+        }
         else
             pdgui_vmess(0, "crs iiii",
                 glist_getcanvas(glist), "coords", tagR,
@@ -1760,15 +1775,15 @@ void glist_eraseiofor(t_glist *glist, t_object *ob, const char *tag)
     for (i = 0; i < n; i++)
     {
         sprintf(tagbuf, "%so%d", tag, i);
-        pdgui_vmess(0, "crs",
-            glist_getcanvas(glist), "delete", tagbuf);
+        pdgui_vmess("pdtk_canvas_delete", "cs", glist_getcanvas(glist),
+            tagbuf);
     }
     n = obj_ninlets(ob);
     for (i = 0; i < n; i++)
     {
         sprintf(tagbuf, "%si%d", tag, i);
-        pdgui_vmess(0, "crs",
-            glist_getcanvas(glist), "delete", tagbuf);
+        pdgui_vmess("pdtk_canvas_delete", "cs", glist_getcanvas(glist),
+            tagbuf);
     }
 }
 
@@ -1777,8 +1792,8 @@ void text_eraseborder(t_text *x, t_glist *glist, const char *tag)
     char tagbuf[MAXPDSTRING];
     if (x->te_type == T_TEXT && !glist->gl_edit) return;
     sprintf(tagbuf, "%sR", tag);
-    pdgui_vmess(0, "crs",
-        glist_getcanvas(glist), "delete", tagbuf);
+    pdgui_vmess("pdtk_canvas_delete", "cs", glist_getcanvas(glist),
+            tagbuf);
     glist_eraseiofor(glist, x, tag);
 }
 
@@ -1825,7 +1840,7 @@ void text_setto(t_text *x, t_glist *glist, const char *buf, int bufsize)
                 if (pd_class(pd_this->pd_newest) == canvas_class)
                     canvas_loadbang((t_canvas *)pd_this->pd_newest);
                 else if (zgetfn(pd_this->pd_newest, gensym("loadbang")))
-                    vmess(pd_this->pd_newest, gensym("loadbang"), "f", LB_LOAD);
+                    vmess(pd_this->pd_newest, gensym("loadbang"), "i", LB_LOAD);
             }
         }
             /* if we made a new "pd" or changed a window name,
@@ -1841,6 +1856,12 @@ void text_setto(t_text *x, t_glist *glist, const char *buf, int bufsize)
             &x->te_g, pos));
         binbuf_text(x->te_binbuf, buf, bufsize);
 
+            /* retext, so we see the binbuf representation
+             * rather than the literal text.
+             * otherwise, we are in for a surprise when the
+             * patch is reloaded/copied/duplicated/...
+             */
+        glist_retext(glist, x);
     }
 }
 
@@ -1854,7 +1875,7 @@ static void text_anything(t_text *x, t_symbol *s, int argc, t_atom *argv)
 void text_getfont(t_text *x, t_glist *thisglist,
     int *fwidthp, int *fheightp, int *guifsize)
 {
-    int font, zoom;
+    int font;
     t_glist *gl;
     if (pd_class(&x->te_pd) == canvas_class &&
         ((t_glist *)(x))->gl_isgraph &&
@@ -1862,21 +1883,13 @@ void text_getfont(t_text *x, t_glist *thisglist,
             gl = (t_glist *)(x);
     else gl = thisglist;
     font =  glist_getfont(gl);
-    zoom = glist_getzoom(gl);
         /* override if atom box has its own specified font size */
     if (x->te_type == T_ATOM && ((t_gatom *)x)->a_fontsize > 0)
         font = ((t_gatom *)x)->a_fontsize;
-    *fwidthp = sys_zoomfontwidth(font, zoom, 0);
-    *fheightp = sys_zoomfontheight(font, zoom, 0);
-    *guifsize = sys_hostfontsize(font, zoom);
+    *fwidthp = sys_zoomfontwidth(font, 1, 0);
+    *fheightp = sys_zoomfontheight(font, 1, 0);
+    *guifsize = sys_hostfontsize(font, 1);
 }
-
-
-/*
-        *fontwidthp =  glist_fontwidth((t_glist *)(x->x_text));
-        fontheightp =  glist_fontheight((t_glist *)(x->x_text));
-  *guifontsizep = sys_hostfontsize(font, glist_getzoom(x->x_glist));
-*/
 
 void g_text_setup(void)
 {
@@ -1925,8 +1938,6 @@ void g_text_setup(void)
     class_addlist(gatom_class, gatom_list);
     class_addmethod(gatom_class, (t_method)gatom_set, gensym("set"),
         A_GIMME, 0);
-    class_addmethod(gatom_class, (t_method)gatom_click, gensym("click"),
-        A_FLOAT, A_FLOAT, A_FLOAT, A_FLOAT, A_FLOAT, 0);
     class_addmethod(gatom_class, (t_method)gatom_param, gensym("param"),
         A_GIMME, 0);
     class_setwidget(gatom_class, &gatom_widgetbehavior);

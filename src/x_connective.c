@@ -9,6 +9,9 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
+#include <ctype.h>
+
 #ifdef _WIN32
 # include <malloc.h> /* MSVC or mingw on windows */
 #elif defined(__linux__) || defined(__APPLE__) || defined(HAVE_ALLOCA_H)
@@ -106,7 +109,17 @@ static void pdfloat_symbol(t_pdfloat *x, t_symbol *s)
     char *str_end = NULL;
     f = strtod(s->s_name, &str_end);
     if (f == 0 && s->s_name == str_end)
-        pd_error(x, "couldn't convert %s to float", s->s_name);
+    {
+        /* OK, try to find an internal number, which must start with a
+        digit.  (numbers starting with '-' or '.' aren't matched correctly.) */
+        int i, len = strlen(s->s_name);
+        for (i = 0; i < len && !isdigit(s->s_name[i]); i++)
+            ;
+        if (i >= len || ((f = strtod(s->s_name+i, &str_end)) != 0) &&
+            str_end == s->s_name+i)
+                pd_error(x, "couldn't convert %s to float", s->s_name);
+        else outlet_float(x->x_obj.ob_outlet, x->x_f = f);
+    }
     else outlet_float(x->x_obj.ob_outlet, x->x_f = f);
 }
 
@@ -303,15 +316,37 @@ static void send_setup(void)
     class_addanything(send_class, send_anything);
     class_sethelpsymbol(send_class, gensym("send-receive"));
 }
+
 /* -------------------- receive ------------------------------ */
 
 static t_class *receive_class;
+static t_class *receive_proxy_class;
+
+typedef struct _receive_proxy
+{
+    t_pd              p_pd;
+    struct _receive  *p_owner;
+} t_receive_proxy;
 
 typedef struct _receive
 {
-    t_object x_obj;
-    t_symbol *x_sym;
+    t_object         x_obj;
+    t_receive_proxy  x_proxy;
+    t_symbol        *x_sym;
 } t_receive;
+
+static void receive_proxy_init(t_receive_proxy * p, t_receive *x)
+{
+    p->p_pd = receive_proxy_class;
+    p->p_owner = x;
+}
+
+static void receive_proxy_symbol(t_receive_proxy *p, t_symbol* s)
+{
+    t_receive *x = p->p_owner;
+    pd_unbind(&x->x_obj.ob_pd, x->x_sym);
+    pd_bind(&x->x_obj.ob_pd, x->x_sym = s);
+}
 
 static void receive_bang(t_receive *x)
 {
@@ -348,6 +383,11 @@ static void *receive_new(t_symbol *s)
     t_receive *x = (t_receive *)pd_new(receive_class);
     x->x_sym = s;
     pd_bind(&x->x_obj.ob_pd, s);
+    if (!*x->x_sym->s_name)
+    {
+        receive_proxy_init(&x->x_proxy, x);
+        inlet_new(&x->x_obj, &x->x_proxy.p_pd, 0, 0);
+    }
     outlet_new(&x->x_obj, 0);
     return (x);
 }
@@ -369,6 +409,9 @@ static void receive_setup(void)
     class_addlist(receive_class, receive_list);
     class_addanything(receive_class, receive_anything);
     class_sethelpsymbol(receive_class, gensym("send-receive"));
+    receive_proxy_class = (t_class *)class_new(gensym("receive proxy"),
+                0, 0, sizeof(t_receive_proxy), CLASS_PD, 0);
+    class_addsymbol(receive_proxy_class, receive_proxy_symbol);
 }
 
 /* -------------------------- select ------------------------------ */
@@ -1269,6 +1312,7 @@ static t_class *makefilename_class;
 typedef enum {
     NONE = 0,
     INT,
+    UINT,
     FLOAT,
     STRING,
     POINTER,
@@ -1278,10 +1322,11 @@ typedef struct _makefilename
 {
     t_object x_obj;
     t_symbol *x_format;
+    int x_long;
     t_printtype x_accept;
 } t_makefilename;
 
-static const char* _formatscan(const char*str, t_printtype*typ) {
+static const char* _formatscan(t_makefilename *x, const char*str, t_printtype*typ) {
     int infmt=0;
     for (; *str; str++) {
         if (!infmt && *str=='%') {
@@ -1293,21 +1338,28 @@ static const char* _formatscan(const char*str, t_printtype*typ) {
                 infmt=0;
                 continue;
             }
-            if (strchr("-.#0123456789",*str)!=0)
+            if (strchr("+- #.0123456789hlL",*str)!=0) {
+                if (*str=='l')
+                    x->x_long = 1;
                 continue;
+            }
             if (*str=='s') {
                 *typ = STRING;
                 return str;
             }
-            if (strchr("fgGeE",*str)!=0) {
+            if (strchr("fFgGeEaA",*str)!=0) {
                 *typ = FLOAT;
                 return str;
             }
-            if (strchr("xXdiouc",*str)!=0) {
+            if (strchr("dic",*str)!=0) {
                 *typ = INT;
                 return str;
             }
-           if (strchr("p",*str)!=0) {
+            if (strchr("ouxX",*str)!=0) {
+                *typ = UINT;
+                return str;
+            }
+            if (strchr("p",*str)!=0) {
                 *typ = POINTER;
                 return str;
             }
@@ -1322,12 +1374,13 @@ static void makefilename_scanformat(t_makefilename *x)
     const char *str;
     t_printtype typ;
     if (!x->x_format) return;
+    x->x_long = 0;
     str = x->x_format->s_name;
-    str = _formatscan(str, &typ);
+    str = _formatscan(x, str, &typ);
     x->x_accept = typ;
     if (str && (NONE != typ)) {
             /* try again, to see if there's another format specifier (which we forbid) */
-        str = _formatscan(str, &typ);
+        str = _formatscan(x, str, &typ);
         if (NONE != typ) {
             pd_error(x, "makefilename: invalid format string '%s' (too many format specifiers)", x->x_format->s_name);
             x->x_format = 0;
@@ -1350,17 +1403,38 @@ static void *makefilename_new(t_symbol *s)
 
 static void makefilename_float(t_makefilename *x, t_floatarg f)
 {
+#define CLAMP(var, min, max) (var>(t_float)max)?max:(var<(t_float)min)?min:var
     char buf[MAXPDSTRING];
     if(!x->x_format) {
-        pd_error(x, "makefilename: no format specifier given");
+        pd_error(x, "makefilename: invalid format string");
         return;
     }
     switch(x->x_accept) {
     case NONE:
         sprintf(buf, "%s",  x->x_format->s_name);
         break;
-    case INT: case POINTER:
-        sprintf(buf, x->x_format->s_name, (int)f);
+    case INT: {
+        if (x->x_long) {
+            long int i = CLAMP(f, LONG_MIN, LONG_MAX);
+            sprintf(buf, x->x_format->s_name, i);
+        } else {
+            int i = CLAMP(f, INT_MIN, INT_MAX);
+            sprintf(buf, x->x_format->s_name, i);
+        }
+        break;
+    }
+    case UINT: {
+        if (x->x_long) {
+            unsigned long int i = CLAMP(f, 0, ULONG_MAX);
+            sprintf(buf, x->x_format->s_name, i);
+        } else {
+            unsigned int i = CLAMP(f, 0, UINT_MAX);
+            sprintf(buf, x->x_format->s_name, i);
+        }
+        break;
+    }
+    case POINTER:
+        sprintf(buf, x->x_format->s_name, (t_int)f);
         break;
     case FLOAT:
         sprintf(buf, x->x_format->s_name, f);
@@ -1382,14 +1456,14 @@ static void makefilename_symbol(t_makefilename *x, t_symbol *s)
 {
     char buf[MAXPDSTRING];
     if(!x->x_format) {
-        pd_error(x, "makefilename: no format specifier given");
+        pd_error(x, "makefilename: invalid format string");
         return;
     }
     switch(x->x_accept) {
     case STRING: case POINTER:
         sprintf(buf, x->x_format->s_name, s->s_name);
         break;
-    case INT:
+    case INT: case UINT:
         sprintf(buf, x->x_format->s_name, 0);
         break;
     case FLOAT:
@@ -1409,11 +1483,11 @@ static void makefilename_bang(t_makefilename *x)
 {
     char buf[MAXPDSTRING];
     if(!x->x_format) {
-        pd_error(x, "makefilename: no format specifier given");
+        pd_error(x, "makefilename: invalid format string");
         return;
     }
     switch(x->x_accept) {
-    case INT:
+    case INT: case UINT:
         sprintf(buf, x->x_format->s_name, 0);
         break;
     case FLOAT:
@@ -1612,16 +1686,18 @@ int value_setfloat(t_symbol *s, t_float f)
     return (0);
 }
 
-static void vcommon_float(t_vcommon *x, t_float f)
+static void vcommon_list(t_vcommon *x, t_symbol *s, int argc, t_atom *argv)
 {
-    x->c_f = f;
+    if (argc && argv->a_type == A_FLOAT)
+        x->c_f = argv->a_w.w_float;
 }
 
 static void *value_new(t_symbol *s)
 {
     t_value *x = (t_value *)pd_new(value_class);
     if (!*s->s_name)
-        inlet_new(&x->x_obj, &x->x_obj.ob_pd, gensym("symbol"), gensym("symbol2"));
+        inlet_new(&x->x_obj, &x->x_obj.ob_pd, gensym("symbol"),
+            gensym("symbol2"));
     x->x_sym = s;
     x->x_floatstar = value_get(s);
     outlet_new(&x->x_obj, &s_float);
@@ -1668,10 +1744,12 @@ static void value_setup(void)
     class_addfloat(value_class, value_float);
     class_addmethod(value_class, (t_method)value_symbol2, gensym("symbol2"),
         A_DEFSYM, 0);
-    class_addmethod(value_class, (t_method)value_send, gensym("send"), A_SYMBOL, 0);
+    class_addmethod(value_class, (t_method)value_send, gensym("send"),
+        A_SYMBOL, 0);
     vcommon_class = class_new(gensym("value"), 0, 0,
         sizeof(t_vcommon), CLASS_PD, 0);
-    class_addfloat(vcommon_class, vcommon_float);
+    class_addlist(vcommon_class, vcommon_list);
+    class_addanything(vcommon_class, nullfn);
 }
 
 /* -------------- overall setup routine for this file ----------------- */

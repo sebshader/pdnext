@@ -29,6 +29,13 @@
 #define DEVDESCSIZE 128
 #define MAXBLOCKSIZE 2048
 
+static int lie_dacs_busy;
+
+void glob_foo(void *dummy, t_symbol *s, int argc, t_atom *argv)
+{
+    lie_dacs_busy = argc;
+}
+
     /* exported variables */
 int sys_schedadvance;   /* scheduler advance in microseconds */
 
@@ -280,7 +287,8 @@ void sys_set_audio_settings(t_audiosettings *a)
     pdgui_vmess("set", "ri", "pd_whichapi", audio_nextsettings.a_api);
 }
 
-    /* close the audio device. Must not be called from a Pd message! */
+    /* close the audio device. Must not be called from a Pd message!
+    Always called with Pd locked. */
 void sys_do_close_audio(void)
 {
     if (sys_externalschedlib)
@@ -324,6 +332,11 @@ void sys_do_close_audio(void)
         esd_close_audio();
     else
 #endif
+#ifdef USEAPI_SGI
+    if (sys_audioapiopened == API_SGI)
+        sgi_close_audio();
+    else
+#endif
 #ifdef USEAPI_DUMMY
     if (sys_audioapiopened == API_DUMMY)
         dummy_close_audio();
@@ -349,7 +362,8 @@ void sys_init_audio(void)
 }
 
     /* open audio using currently requested parameters.
-    Must not be called from a Pd message! */
+    Must not be called from a Pd message!
+    Always called with Pd locked. */
 void sys_do_reopen_audio(void)
 {
     t_audiosettings as;
@@ -361,10 +375,7 @@ void sys_do_reopen_audio(void)
         as.a_chindevvec, &totalinchans, MAXAUDIOINDEV);
     audio_compact_and_count_channels(&as.a_noutdev, as.a_outdevvec,
         as.a_choutdevvec, &totaloutchans, MAXAUDIOOUTDEV);
-        /* NB: sys_setchsr() may update the DSP graph, so we need to lock Pd! */
-    sys_lock();
     sys_setchsr(totalinchans, totaloutchans, as.a_srate);
-    sys_unlock();
     if (!as.a_nindev && !as.a_noutdev)
     {
         sched_set_using_audio(SCHED_AUDIO_NONE);
@@ -435,10 +446,18 @@ void sys_do_reopen_audio(void)
     else
 #endif
 #ifdef USEAPI_ESD
-    if (as.a_api == API_ALSA)
+    if (as.a_api == API_ESD)
         outcome = esd_open_audio(as.a_nindev, as.a_indevvec,
             as.a_nindev, as.a_chindevvec, as.a_noutdev,
                 as.a_outdevvec, as.a_noutdev, as.a_choutdevvec, as.a_srate);
+    else
+#endif
+#ifdef USEAPI_SGI
+    if (as.a_api == API_SGI)
+        outcome = sgi_open_audio(
+            as.a_nindev, as.a_indevvec, as.a_nindev, as.a_chindevvec,
+            as.a_noutdev, as.a_outdevvec, as.a_noutdev, as.a_choutdevvec,
+            as.a_srate);
     else
 #endif
 #ifdef USEAPI_DUMMY
@@ -467,17 +486,28 @@ void sys_do_reopen_audio(void)
     pdgui_vmess("set", "ri", "pd_whichapi", sys_audioapiopened);
 }
 
-    /* called by the scheduler if the audio system appears to be stuck */
+    /* called by the scheduler if the audio system appears to be stuck. */
 int sys_try_reopen_audio(void)
 {
     int success;
+
+    sys_lock();
+
 #ifdef USEAPI_PORTAUDIO
     if (sys_audioapiopened == API_PORTAUDIO)
-        return pa_reopen_audio();
+    {
+        success = pa_reopen_audio();
+        sys_unlock();
+        return success;
+    }
 #endif
 #ifdef USEAPI_JACK
     if (sys_audioapiopened == API_JACK)
-        return jack_reopen_audio();
+    {
+        success = jack_reopen_audio();
+        sys_unlock();
+        return success;
+    }
 #endif
         /* generic implementation: close audio and try to reopen it */
     sys_do_close_audio();
@@ -493,11 +523,15 @@ int sys_try_reopen_audio(void)
         pd_error(0, "audio device not responding - closing audio.\n"
                     "please try to reconnect and reselect it in the settings (or toggle DSP)");
 
+    sys_unlock();
+
     return success;
 }
 
 int sys_send_dacs(void)
 {
+    if (lie_dacs_busy)  /* stress test - LATER get rid of this */
+        return (SENDDACS_NO);
 #ifdef USEAPI_PORTAUDIO
     if (sys_audioapiopened == API_PORTAUDIO)
         return (pa_send_dacs());
@@ -531,6 +565,11 @@ int sys_send_dacs(void)
 #ifdef USEAPI_ESD
     if (sys_audioapiopened == API_ESD)
         return (esd_send_dacs());
+    else
+#endif
+#ifdef USEAPI_SGI
+    if (sys_audioapiopened == API_SGI)
+        return (sgi_send_dacs());
     else
 #endif
 #ifdef USEAPI_DUMMY
@@ -629,6 +668,14 @@ void sys_get_audio_devs(char *indevlist, int *nindevs,
     }
     else
 #endif
+#ifdef USEAPI_SGI
+    if (api == API_SGI)
+    {
+        sgi_getdevs(indevlist, nindevs, outdevlist, noutdevs, canmulti,
+            maxndev, devdescsize);
+    }
+    else
+#endif
 #ifdef USEAPI_DUMMY
     if (api == API_DUMMY)
     {
@@ -714,7 +761,7 @@ void sys_gui_audiopreferences(void) {
 }
 
     /* start an audio settings dialog window */
-void glob_audio_properties(t_pd *dummy, t_floatarg flongform)
+void glob_audio_properties(t_pd *dummy)
 {
     sys_gui_audiopreferences();
     pdgui_stub_deleteforkey(0);
@@ -770,6 +817,32 @@ void glob_audio_dialog(t_pd *dummy, t_symbol *s, int argc, t_atom *argv)
     sys_set_audio_settings(&as);
     if (canvas_dspstate || audio_shouldkeepopen())
         sys_reopen_audio();
+}
+
+    /* rescan audio devices.  This is probably only useful for portaudio API
+    for which we must deinit and reinit the library to see new devices. */
+void glob_rescanaudio(t_pd *dummy)
+{
+    if (sched_get_using_audio() == SCHED_AUDIO_CALLBACK)
+    {
+        pd_error(0, "Cannot refresh device list in 'callback' mode when audio is running. "
+            "Please turn off DSP and try again.");
+        return;
+    }
+#ifdef USEAPI_PORTAUDIO
+    if (audio_nextsettings.a_api == API_PORTAUDIO)
+    {
+        int was_open = audio_isopen();
+        if (was_open) sys_close_audio();
+        pa_reinitialize();
+        if (was_open) sys_reopen_audio();
+    }
+#else
+    post("Skipping rescan because it's not defined for this API");
+#endif
+    sys_gui_audiopreferences();
+        /* refresh audio dialog (if it's open) */
+    pdgui_vmess("::dialog_audio::refresh_ui", "");
 }
 
 void sys_listdevs(void)
@@ -837,7 +910,7 @@ void glob_audio_setapi(void *dummy, t_floatarg f)
             if (canvas_dspstate || audio_shouldkeepopen())
                 sys_reopen_audio();
         }
-        glob_audio_properties(0, 0);
+        glob_audio_properties(0);
     }
     else if (audio_isopen())
     {
@@ -882,6 +955,9 @@ static t_apientry audio_apilist[] = {
 #ifdef USEAPI_ESD
     {"ESD",  API_ESD},
 #endif
+#ifdef USEAPI_SGI
+    {"sgi", API_SGI},
+#endif
 #ifdef USEAPI_DUMMY
     {"dummy", API_DUMMY},
 #endif
@@ -908,14 +984,14 @@ void sys_get_audio_apis(char *buf)
 /* convert a device name to a (1-based) device number.  (Output device if
 'output' parameter is true, otherwise input device).  Negative on failure. */
 
-int sys_audiodevnametonumber(int output, const char *name)
+int sys_audioapidevnametonumber(int output, int api, const char *name)
 {
     char indevlist[MAXNDEV*DEVDESCSIZE], outdevlist[MAXNDEV*DEVDESCSIZE];
     int nindevs = 0, noutdevs = 0, i, canmulti, cancallback;
 
     sys_get_audio_devs(indevlist, &nindevs, outdevlist, &noutdevs,
         &canmulti, &cancallback, MAXNDEV, DEVDESCSIZE,
-            audio_nextsettings.a_api);
+            api);
 
     if (output)
     {
@@ -950,11 +1026,16 @@ int sys_audiodevnametonumber(int output, const char *name)
     return (-1);
 }
 
+int sys_audiodevnametonumber(int output, const char *name)
+{
+    return sys_audioapidevnametonumber(output, audio_nextsettings.a_api, name);
+}
+
 /* convert a (1-based) device number to a device name.  (Output device if
 'output' parameter is true, otherwise input device).  Empty string on failure.
 */
 
-void sys_audiodevnumbertoname(int output, int devno, char *name, int namesize)
+void sys_audioapidevnumbertoname(int output, int api, int devno, char *name, int namesize)
 {
     char indevlist[MAXNDEV*DEVDESCSIZE], outdevlist[MAXNDEV*DEVDESCSIZE];
     int nindevs = 0, noutdevs = 0, canmulti, cancallback;
@@ -965,11 +1046,15 @@ void sys_audiodevnumbertoname(int output, int devno, char *name, int namesize)
     }
     sys_get_audio_devs(indevlist, &nindevs, outdevlist, &noutdevs,
         &canmulti, &cancallback, MAXNDEV, DEVDESCSIZE,
-            audio_nextsettings.a_api);
+            api);
     if (output && (devno < noutdevs))
         strncpy(name, outdevlist + devno * DEVDESCSIZE, namesize);
     else if (!output && (devno < nindevs))
         strncpy(name, indevlist + devno * DEVDESCSIZE, namesize);
     else *name = 0;
     name[namesize-1] = 0;
+}
+void sys_audiodevnumbertoname(int output, int devno, char *name, int namesize)
+{
+    sys_audioapidevnumbertoname(output, audio_nextsettings.a_api, devno, name, namesize);
 }

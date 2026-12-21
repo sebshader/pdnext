@@ -5,8 +5,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pure Data 0.53.1\n"
 "Report-Msgid-Bugs-To: pd-dev@iem.at\n"
-"POT-Creation-Date: 2024-08-28 18:42+0200\n"
-"PO-Revision-Date: 2024-07-08 17:19+0200\n"
+"POT-Creation-Date: 2026-09-03 18:02+0200\n"
+"PO-Revision-Date: 2025-05-28 09:02+0000\n"
 "Last-Translator: Yaron Shahrabani <sh.yaron@gmail.com>\n"
 "Language-Team: Hebrew <https://hosted.weblate.org/projects/pure-data/pure-"
 "data/he/>\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=4; plural=(n == 1) ? 0 : ((n == 2) ? 1 : ((n > 10 && "
 "n % 10 == 0) ? 2 : 3));\n"
-"X-Generator: Poedit 3.4.4\n"
+"X-Generator: Weblate 5.12-dev\n"
 
 msgid "linear"
 msgstr "קווי"
@@ -130,6 +130,9 @@ msgstr "מדיה"
 msgid "Window"
 msgstr "חלון"
 
+msgid "Tools"
+msgstr ""
+
 msgid "Help"
 msgstr "עזרה"
 
@@ -214,6 +217,10 @@ msgstr "התקני פלט"
 msgid "Use Multiple Devices"
 msgstr "להשתמש במגוון התקנים"
 
+#, fuzzy
+msgid "Rescan Devices"
+msgstr "התקני קלט"
+
 msgid "Audio System"
 msgstr "מערכת שמע"
 
@@ -246,6 +253,56 @@ msgstr "הגדרות שמע"
 
 msgid "Save All Settings"
 msgstr "לשמור את כל ההגדרות"
+
+#, tcl-format
+msgid "Shortcut#%d"
+msgstr ""
+
+msgid ""
+"To edit a keyboard shortcut, double-click on the corresponding event (or "
+"shortcut) and type a new accelerator.\n"
+"Use right-click for a context-menu to remove shortcuts."
+msgstr ""
+
+msgid ""
+"Allow single-character shortcuts.\n"
+"DANGER: this can seriously impact the patching workflow."
+msgstr ""
+
+#, fuzzy
+msgid "Search shortcuts:"
+msgstr "תוצאות חיפוש"
+
+msgid "Event"
+msgstr ""
+
+msgid "Reset to previous state"
+msgstr ""
+
+msgid "Reset to defaults"
+msgstr ""
+
+msgid "Edit shortcut"
+msgstr ""
+
+msgid "Delete shortcut"
+msgstr ""
+
+msgid "Add shortcut"
+msgstr ""
+
+msgid "Delete shortcuts"
+msgstr ""
+
+msgid "Shortcut in use!"
+msgstr ""
+
+#, tcl-format
+msgid "The shortcut '%1$s' is already used for the '%2$s' event."
+msgstr ""
+
+msgid "Please remove the old shortcut before assigning it to a new event."
+msgstr ""
 
 msgid "WARNING: unknown graphme flags received in pdtk_canvas_dialog"
 msgstr "אזהרה: התקבלו דגלוני graphme לא ידועים ב־pdtk_canvas_dialog"
@@ -285,6 +342,9 @@ msgstr "גבול:"
 
 msgid "Y range: from"
 msgstr "טווח Y: התחלה"
+
+msgid "Object:"
+msgstr "עצם:"
 
 msgid "Data Properties"
 msgstr "מאפייני נתונים"
@@ -567,9 +627,6 @@ msgstr "עריכת נתיב קיים [%s]"
 msgid "Patch Windows"
 msgstr "חלונות טלאים"
 
-msgid "Zoom New Windows"
-msgstr "התקרבות על חלונות חדשים"
-
 msgid "GUI Settings"
 msgstr "הגדרות מנשק משתמש"
 
@@ -583,10 +640,10 @@ msgid "Single page"
 msgstr "עמוד בודד"
 
 msgid "Patching helpers"
-msgstr ""
+msgstr "מסייעי הטלאה"
 
 msgid "Highlight active cord while connecting"
-msgstr ""
+msgstr "הדגשת הכבל הפעיל בזמן החיבור"
 
 msgid "Preferences"
 msgstr "העדפות"
@@ -602,6 +659,9 @@ msgstr "העדפות MIDI"
 
 msgid "deken preferences"
 msgstr "העדפות Deken"
+
+msgid "keyboard shortcuts"
+msgstr ""
 
 msgid "misc preferences"
 msgstr "העדפות שונות"
@@ -689,6 +749,10 @@ msgid "using font: %1$s %2$s"
 msgstr "שימוש בגופן: %1$s %2$s"
 
 #, tcl-format
+msgid "Ignoring non-existant plugin '%s'"
+msgstr ""
+
+#, tcl-format
 msgid "'%1$s' already loaded, ignoring: '%2$s'"
 msgstr "‚%1$s’ כבר נטען, התעלמות: ‚%2$s’"
 
@@ -717,6 +781,10 @@ msgstr "במהלך הפעלת Pd אירע כשל"
 
 msgid "Failed to start Pd-core"
 msgstr "הפעלת Pd-core נכשלה"
+
+#, tcl-format
+msgid "Default zoom level: %d%%"
+msgstr ""
 
 msgid "(Tcl) MISSING CLOSE-BRACE '}': "
 msgstr "(Tcl) חסרים סוגריים מרובעים סוגרים '}': "
@@ -798,11 +866,11 @@ msgstr "לא ניתן למשוך SHA256 לסימוכין עבור ‚%s’."
 
 #, tcl-format
 msgid "File checksum looks invalid: '%s'."
-msgstr ""
+msgstr "סיכום הבדיקה של הקובץ נראה שגוי: ‚%s’."
 
 #, tcl-format
 msgid "Reference checksum looks invalid: '%s'."
-msgstr ""
+msgstr "סיכום ביקורת לסימוכין נראה שגוי: ‚%s’."
 
 #, tcl-format
 msgid "Unable to perform SHA256 verification for '%s'."
@@ -827,11 +895,26 @@ msgstr "לא ניתן להסיר את הקובץ התועה ‚%s’"
 msgid "Unable to rename downloaded file to '%s'"
 msgstr "לא ניתן לשנות את שם הקובץ שירד לשם ‚%s’"
 
+msgid "~"
+msgstr "~"
+
+msgid "Search URLs:"
+msgstr "כתובות חיפוש:"
+
+msgid "Additional search URLs"
+msgstr "כתובות חיפוש נוספות"
+
+msgid "Ephemeral search URLs"
+msgstr "כתובות חיפוש מתחלפות"
+
 msgid "Create"
 msgstr "יצירה"
 
 msgid "Check"
 msgstr "בדיקה"
+
+msgid "Deken Installation Target"
+msgstr "יעד התקנת Deken"
 
 msgid "Installation options:"
 msgstr "אפשרויות התקנה:"
@@ -850,6 +933,17 @@ msgstr "לשמור על קובצי החבילה לאחר ההתקנה"
 
 msgid "Add newly installed libraries to Pd's search path"
 msgstr "להוסיף ספריות חדשות שהותקנו לנתיב החיפוש של Pd"
+
+#, fuzzy
+msgid "- Always add to search path"
+msgstr "%s נוסף לנתיבי החיפוש"
+
+#, fuzzy
+msgid "- Never add to search path"
+msgstr "לא ניתן להוסיף את %s לנתיבי החיפוש"
+
+msgid "- Prompt before adding"
+msgstr ""
 
 msgid "Platform settings:"
 msgstr "הגדרות פלטפורמה:"
@@ -901,6 +995,19 @@ msgstr "קובצי Tar"
 
 msgid "All Files"
 msgstr "כל הקבצים"
+
+#, tcl-format
+msgid "Installing incompatible architecture of '%s'."
+msgstr "מתבצעת התקנה של ארכיטקטורת ‚%s’ שאינה נתמכת."
+
+msgid "Replacing library with incompatible architecture!"
+msgstr "הספרייה מוחלפת בארכיטקטורה לא תואמת!"
+
+#, tcl-format
+msgid ""
+"Do you want to replace the library '%1$s' in '%2$s' with a version that is "
+"incompatible with your computer?"
+msgstr "להחליף את הספרייה ‚%1$s’ בספרייה ‚%2$s’ עם גרסה שאינה תואמת למחשב שלך?"
 
 #, tcl-format
 msgid "Uninstalling previous installation of '%s'"
@@ -975,11 +1082,18 @@ msgstr "התקנה"
 msgid "%s%% of download completed"
 msgstr "%s%% מההורדה הושלמו"
 
-msgid "Enter an exact library or object name."
+#, fuzzy
+msgid "Enter a library or object name."
 msgstr "נא למלא את השם המדויק של הספרייה או העצם."
 
 msgid "e.g. 'freeverb~'"
 msgstr "למשל: ‚freeverb~‎’"
+
+msgid "By default this will find anything that contains the search word(s)."
+msgstr ""
+
+msgid "If you enable 'exact search' mode, only exact matches are considered."
+msgstr ""
 
 msgid "Use the '*' wildcard to match any number of characters."
 msgstr "אפשר להשתמש בתו הכוללני ‚*’ כדי לתפוס מספר כלשהו של תווים."
@@ -1023,6 +1137,9 @@ msgstr "שניהם"
 msgid "translations"
 msgstr "תרגומים"
 
+msgid "exact search"
+msgstr ""
+
 msgid "Only install externals uploaded by people you trust."
 msgstr "רצוי להתקין חיצוניות רק מאנשים מהימנים."
 
@@ -1049,6 +1166,10 @@ msgstr "תוצאות חיפוש"
 
 msgid "Log"
 msgstr "יומן"
+
+#, fuzzy
+msgid "Searching for all packages..."
+msgstr "מתבצע חיפוש אחר „%s”…"
 
 #, tcl-format
 msgid "Searching for \"%s\"..."
@@ -1088,16 +1209,15 @@ msgstr "להתקין את %1$s אל %2$s?"
 msgid "Cancelling download of '%s': No installation directory given."
 msgstr "ההורדה של ‚%s’ מבוטלת: לא סופקה תיקיית התקנה."
 
-#, fuzzy
 msgid "Installing to non-existent directory failed"
 msgstr "התקנה לתיקייה שאינה קיימת נכשלה"
+
+msgid "Directory does not exist!"
+msgstr "התיקייה לא קיימת!"
 
 #, tcl-format
 msgid "Unable to install to '%s'"
 msgstr "לא ניתן להתקין אל ‚%s’"
-
-msgid "Directory does not exist!"
-msgstr "התיקייה לא קיימת!"
 
 msgid "Directory is not writable!"
 msgstr "התיקייה נעולה לכתיבה!"
@@ -1126,9 +1246,8 @@ msgstr "ההורדה הושלמה! מתבצע אימות…"
 msgid "Ignoring checksum mismatch"
 msgstr "התעלמות מחוסר התאמה של סכום בדיקה"
 
-#, fuzzy
 msgid "Ignoring checksum errors"
-msgstr "התעלמות מחוסר התאמה של סכום בדיקה"
+msgstr "התעלמות מחוסר התאמה של סיכום ביקורת"
 
 #, tcl-format
 msgid "[deken] deken-plugin.tcl (Pd externals search) loaded from %s."
@@ -1137,6 +1256,14 @@ msgstr "[deken] deken-plugin.tcl (חיפוש חיצוניות של Pd) נטען 
 #, tcl-format
 msgid "[deken] Platform detected: %s"
 msgstr "[deken] התגלתה פלטפורמה: %s"
+
+#, tcl-format
+msgid "Could not find a menu for adding '%s'"
+msgstr "לא ניתן למצוא תפריט להוספת ‚%s’"
+
+#, fuzzy, tcl-format
+msgid "Downgrading %1$s to %2$s"
+msgstr "‚%s’ בהורדה"
 
 #, tcl-format
 msgid "Searching on %s..."
@@ -1245,7 +1372,7 @@ msgid "Couldn't create preferences \"%1$s\" in %2$s"
 msgstr "לא ניתן ליצור העדפות „%1$s” תחת %2$s"
 
 msgid "The language can only be set during startup."
-msgstr ""
+msgstr "אפשר להגדיר את השפה רק בזמן העלייה."
 
 msgid "Afar"
 msgstr "עפרית"
@@ -1803,6 +1930,16 @@ msgstr "(שפת ברירת המחדל: %s)"
 msgid "Print..."
 msgstr "הדפסה…"
 
+msgid "single precision"
+msgstr "דיוק יחיד"
+
+msgid "double precision"
+msgstr "דיוק כפול"
+
+#, tcl-format
+msgid "%dbit-floats"
+msgstr "נק׳ צפה ב־%d סיביות"
+
 #, tcl-format
 msgid "ignoring '%s': doesn't exist"
 msgstr "התעלמות מ־‚%s’: לא קיים"
@@ -1814,23 +1951,41 @@ msgstr "על Pd"
 msgid "couldn't read \"%s\" document"
 msgstr "לא ניתן לקרוא את המסמך „%s”"
 
+msgid "New"
+msgstr "חדש"
+
+msgid "Open"
+msgstr "פתיחה"
+
+msgid "Open Recent"
+msgstr "לפתוח אחרונים"
+
 msgid "Save"
 msgstr "שמירה"
 
 msgid "Save As..."
 msgstr "שמירה בשם…"
 
+msgid "Quit"
+msgstr "יציאה"
+
+msgid "Undo"
+msgstr "החזרה"
+
+msgid "Redo"
+msgstr "ביצוע חוזר"
+
+msgid "Cut"
+msgstr "גזירה"
+
 msgid "Paste Replace"
 msgstr "הדבקה והחלפה"
 
+msgid "Select All"
+msgstr "בחירה בהכול"
+
 msgid "Duplicate"
 msgstr "שכפול"
-
-msgid "Zoom In"
-msgstr "התקרבות"
-
-msgid "Zoom Out"
-msgstr "התרחקות"
 
 msgid "Tidy Up"
 msgstr "סדר וניקיון"
@@ -1841,32 +1996,21 @@ msgstr "חיבור/ניתוק בחירה"
 msgid "Triggerize"
 msgstr "הפיכה לגורם הפעלה"
 
-msgid "Edit Mode"
-msgstr "מצב עריכה"
+msgid "Zoom In"
+msgstr "התקרבות"
 
-msgid "Undo"
-msgstr "החזרה"
+msgid "Zoom Out"
+msgstr "התרחקות"
 
-msgid "Redo"
-msgstr "ביצוע חוזר"
-
-msgid "New"
-msgstr "חדש"
-
-msgid "Open"
-msgstr "פתיחה"
-
-msgid "Message..."
-msgstr "הודעה…"
-
-msgid "Cut"
-msgstr "גזירה"
-
-msgid "Select All"
-msgstr "בחירה בהכול"
+#, fuzzy
+msgid "Reset Zoom"
+msgstr "איפוס"
 
 msgid "Clear Console"
 msgstr "מחיקת מסוף"
+
+msgid "Edit Mode"
+msgstr "מצב עריכה"
 
 msgid "Object"
 msgstr "עצם"
@@ -1885,6 +2029,10 @@ msgstr "סמל"
 
 msgid "Comment"
 msgstr "הערה"
+
+#, fuzzy
+msgid "Scalar"
+msgstr "קנ״מ"
 
 msgid "Graph"
 msgstr "תרשים"
@@ -1907,9 +2055,6 @@ msgstr "DSP כבוי"
 msgid "Test Audio and MIDI..."
 msgstr "בדיקת שמע ו־MIDI…"
 
-msgid "Load Meter"
-msgstr "מד עומס"
-
 msgid "Audio Settings..."
 msgstr "הגדרות שמע…"
 
@@ -1931,8 +2076,17 @@ msgstr "החלון הבא"
 msgid "Previous Window"
 msgstr "החלון הקודם"
 
+msgid "Close subwindows"
+msgstr "סגירת תת־חלונות"
+
 msgid "Parent Window"
 msgstr "חלון ההורה"
+
+msgid "Load Meter"
+msgstr "מד עומס"
+
+msgid "Message..."
+msgstr "הודעה…"
 
 msgid "HTML Manual..."
 msgstr "מדריך HTML…"
@@ -1952,8 +2106,9 @@ msgstr "חיפוש עדכונים"
 msgid "Report a bug"
 msgstr "דיווח על תקלה"
 
-msgid "Clear Menu"
-msgstr "מחיקת פריטי התפריט"
+#, fuzzy
+msgid "Clear Recent Files"
+msgstr "קובצי טקסט של Max"
 
 msgid ""
 "Delete all preferences?\n"
@@ -1986,18 +2141,16 @@ msgstr "שיכחה של הכול…"
 msgid "Tabbed preferences"
 msgstr "העדפות בלשוניות"
 
-msgid "Open Recent"
-msgstr "לפתוח אחרונים"
-
-msgid "Quit"
-msgstr "יציאה"
-
 #, tcl-format
 msgid "Do you want to save the changes you made in '%s'?"
 msgstr "לשמור את השינויים שבוצעו אל ‚%s’?"
 
 msgid "Properties"
 msgstr "מאפיינים"
+
+#, fuzzy
+msgid "edit mode"
+msgstr "מצב עריכה"
 
 #, tcl-format
 msgid "Accept changes to '%s'?"
@@ -2023,6 +2176,9 @@ msgstr "שמע פעיל"
 
 msgid "Audio off"
 msgstr "שמע כבוי"
+
+msgid "Find source"
+msgstr "איתור מקור"
 
 msgid "Pd"
 msgstr "Pd"
@@ -2073,6 +2229,12 @@ msgstr "מחיקה"
 #, tcl-format
 msgid "ignoring '%s': doesn't look like a Pd file"
 msgstr "התעלמות מ־‚%s’ לא נראה כמו קובץ Pd"
+
+#~ msgid "Zoom New Windows"
+#~ msgstr "התקרבות על חלונות חדשים"
+
+#~ msgid "Clear Menu"
+#~ msgstr "מחיקת פריטי התפריט"
 
 #~ msgid "(Tcl) MISSING CLOSE-BRACKET ']': "
 #~ msgstr "(Tcl) חסרים סוגריים מרובעים סוגרים ']': "

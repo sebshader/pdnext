@@ -2,6 +2,7 @@
 package provide pdtk_canvas 0.1
 
 package require pd_bindings
+package require pd_canvaszoom
 
 namespace eval ::pdtk_canvas:: {
 
@@ -17,6 +18,7 @@ namespace eval ::pdtk_canvas:: {
     namespace export pdtk_canvas_getscroll
     namespace export pdtk_canvas_setparents
     namespace export pdtk_canvas_reflecttitle
+    namespace export pdtk_canvas_setcolors
     namespace export pdtk_canvas_menuclose
 }
 
@@ -25,6 +27,14 @@ namespace eval ::pdtk_canvas:: {
 array set ::pdtk_canvas::::window_fullname {}
 
 array set ::pdtk_canvas::geometry_needs_init {}
+
+
+array set ::pdtk_canvas::colors {
+    foreground #000000
+    background #ffffff
+    selection  #0000ff
+    gop        #ff0000
+}
 
 # One thing that is tricky to understand is the difference between a Tk
 # 'canvas' and a 'canvas' in terms of Pd's implementation.  They are similar,
@@ -36,7 +46,7 @@ array set ::pdtk_canvas::geometry_needs_init {}
 # TODO figure out weird frameless window when you open a graph
 
 
-#TODO: http://wiki.tcl.tk/11502
+#TODO: https://wiki.tcl-lang.org/page/Documenting+'wm+geometry'
 # MS Windows
 #wm geometry . returns contentswidthxcontentsheight+decorationTop+decorationLeftEdge.
 #and
@@ -98,13 +108,22 @@ proc pdtk_canvas_place_window {width height geometry} {
 #------------------------------------------------------------------------------#
 # canvas new/saveas
 
-proc pdtk_canvas_new {mytoplevel width height geometry editable} {
+proc pdtk_canvas_new {mytoplevel width height geometry editable \
+        {bgcolor "#ffffff"} {fgcolor "#000000"} } {
     if { "" eq $geometry } {
         # no position set: this is a new window (rather than one loaded from file)
         # we set a flag here, so we can query (and report) the actual geometry,
         # once the window is fully created
         set ::pdtk_canvas::geometry_needs_init($mytoplevel) 1
     }
+
+    set ::pdtk_canvas::colors(foreground) ${fgcolor}
+    set ::pdtk_canvas::colors(background) ${bgcolor}
+
+    # scale window size to default zoom level
+    set zoom [::pd_canvaszoom::steps2depth $::pd_canvaszoom::default_zoom]
+    set width [expr int($width * $zoom)]
+    set height [expr int($height * $zoom)]
 
     foreach {width height geometry} [pdtk_canvas_place_window $width $height $geometry] {break;}
     set ::undo_actions($mytoplevel) no
@@ -115,6 +134,7 @@ proc pdtk_canvas_new {mytoplevel width height geometry editable} {
     ::pdwindow::busyrelease
     # set the loaded array for this new window so things can track state
     set ::loaded($mytoplevel) 0
+
     toplevel $mytoplevel -width $width -height $height -class PatchWindow
     wm group $mytoplevel .
     $mytoplevel configure -menu $::patch_menubar
@@ -133,16 +153,18 @@ proc pdtk_canvas_new {mytoplevel width height geometry editable} {
     canvas $tkcanvas -width $width -height $height \
         -highlightthickness 0 -scrollregion [list 0 0 $width $height] \
         -xscrollcommand "$mytoplevel.xscroll set" \
-        -yscrollcommand "$mytoplevel.yscroll set"
+        -yscrollcommand "$mytoplevel.yscroll set" \
+        -background $bgcolor -insertbackground $fgcolor
+    # colors may be overridden in ::pd_colors; otherwise use those from Pd
     set tmpcol [::pdtk_canvas::get_color txt_highlight $mytoplevel]
     if {$tmpcol ne ""} {
         $tkcanvas configure -selectbackground $tmpcol
     }
-    set tmpcol [::pdtk_canvas::get_color canvas_fill $mytoplevel]
+    set tmpcol [::pdtk_canvas::get_color canvas_fill $mytoplevel $bgcolor]
     if {$tmpcol ne ""} {
         $tkcanvas configure -background $tmpcol
     }
-    set tmpcol [::pdtk_canvas::get_color canvas_text_cursor $mytoplevel]
+    set tmpcol [::pdtk_canvas::get_color canvas_text_cursor $mytoplevel $fgcolor]
     if {$tmpcol ne ""} {
         $tkcanvas configure -insertbackground $tmpcol
     }
@@ -157,12 +179,14 @@ proc pdtk_canvas_new {mytoplevel width height geometry editable} {
     pack $tkcanvas -side left -expand 1 -fill both
 
     # for some crazy reason, win32 mousewheel scrolling is in units of
-    # 120, and this forces Tk to interpret 120 to mean 1 scroll unit
-    if {$::windowingsystem eq "win32"} {
+    # 120, and as of TclTk-9.0 this is now the default on all platforms!
+    # the following forces Tk to interpret 120 to mean 1 scroll unit
+    if {$::windowingsystem eq "win32" || [package vsatisfies $::tk_version 9]} {
         $tkcanvas configure -xscrollincrement 1 -yscrollincrement 1
     }
 
     ::pd_bindings::patch_bindings $mytoplevel
+    ::pd_canvaszoom::zoominit $mytoplevel
 
     # give focus to the canvas so it gets the events rather than the window
     focus $tkcanvas
@@ -175,6 +199,9 @@ proc pdtk_canvas_new {mytoplevel width height geometry editable} {
     set ::editingtext($mytoplevel) 0
     set ::childwindows($mytoplevel) {}
 
+    set ::pdtk_canvas::colors(foreground,${tkcanvas}) ${fgcolor}
+    set ::pdtk_canvas::colors(background,${tkcanvas}) ${bgcolor}
+
     # this should be at the end so that the window and canvas are all ready
     # before this variable changes.
     set ::editmode($mytoplevel) $editable
@@ -182,10 +209,43 @@ proc pdtk_canvas_new {mytoplevel width height geometry editable} {
 
 # if the patch canvas window already exists, then make it come to the front
 proc pdtk_canvas_raise {mytoplevel} {
-    wm deiconify $mytoplevel
-    raise $mytoplevel
+    ::pdgui::raisewindow ${mytoplevel}
     set mycanvas $mytoplevel.c
     focus $mycanvas
+}
+
+proc ::pdtk_canvas::getcolor {cnv type} {
+    if {[info exists ::pdtk_canvas::colors(${type},${cnv})]} {
+        return $::pdtk_canvas::colors(${type},${cnv})
+    }
+    return $::pdtk_canvas::colors(${type})
+}
+
+proc ::pdtk_canvas::pdtk_canvas_setcolors {mytoplevel bgcolor fgcolor {selcolor {}} {gopcolor {}} } {
+
+    if { ${selcolor} eq {} } {set selcolor [array get ::pdtk_canvas::colors(selection)]}
+    if { ${gopcolor} eq {} } {set gopcolor [array get ::pdtk_canvas::colors(gop)]}
+    set ::pdtk_canvas::colors(foreground) ${fgcolor}
+    set ::pdtk_canvas::colors(background) ${bgcolor}
+    set ::pdtk_canvas::colors(selection) ${selcolor}
+    set ::pdtk_canvas::colors(gop) ${gopcolor}
+
+    set cv [tkcanvas_name $mytoplevel]
+    if {![winfo exists $cv]} {
+        return
+    }
+
+    set ::pdtk_canvas::colors(foreground,$cv) ${fgcolor}
+    set ::pdtk_canvas::colors(background,$cv) ${bgcolor}
+    set ::pdtk_canvas::colors(selection,$cv) ${selcolor}
+    set ::pdtk_canvas::colors(gop,$cv) ${gopcolor}
+
+    # an empty color in ::pd_colors means "use the color from Pd"
+    set tmpbg [get_color canvas_fill $cv $bgcolor]
+    if {$tmpbg eq ""} {set tmpbg $bgcolor}
+    set tmpfg [get_color canvas_text_cursor $cv $fgcolor]
+    if {$tmpfg eq ""} {set tmpfg $fgcolor}
+    $cv configure -background $tmpbg -insertbackground $tmpfg
 }
 
 proc pdtk_canvas_saveas {mytoplevel initialfile initialdir destroyflag} {
@@ -300,6 +360,7 @@ proc ::pdtk_canvas::done_popup {mytoplevel action x y} {
 proc ::pdtk_canvas::pdtk_canvas_popup {mytoplevel xcanvas ycanvas hasproperties hasopen} {
     set toplevel [winfo toplevel $mytoplevel]
     set tkcanvas [tkcanvas_name $toplevel]
+
     set popup ${toplevel}.popup
     destroy $popup
     ::pdtk_canvas::create_popup ${popup} ${toplevel} ${xcanvas} ${ycanvas}
@@ -313,14 +374,21 @@ proc ::pdtk_canvas::pdtk_canvas_popup {mytoplevel xcanvas ycanvas hasproperties 
     } else {
         ${popup} entryconfigure [_ "Open"] -state disabled
     }
+
+    set zdepth [::pd_canvaszoom::getzdepth $tkcanvas]
     set scrollregion [$tkcanvas cget -scrollregion]
     # get the canvas location that is currently the top left corner in the window
-    set left_xview_pix [expr [lindex [$tkcanvas xview] 0] * [lindex $scrollregion 2]]
-    set top_yview_pix [expr [lindex [$tkcanvas yview] 0] * [lindex $scrollregion 3]]
-    # take the mouse clicks in canvas coords, add the root of the canvas
+    foreach {scrollL scrollT scrollR scrollB} [$tkcanvas cget -scrollregion] {break}
+    foreach {viewL viewR} [$tkcanvas xview] {break}
+    foreach {viewT viewB} [$tkcanvas yview] {break}
+    set viewX [expr (${scrollR}-${scrollL})*${viewL}+${scrollL}]
+    set viewY [expr (${scrollB}-${scrollT})*${viewT}+${scrollT}]
+
+    # take the mouse clicks in canvas coords, scale to zoom factor, add the root of the canvas
     # window, and subtract the area that is obscured by scrolling
-    set xpopup [expr int($xcanvas + [winfo rootx $tkcanvas] - $left_xview_pix)]
-    set ypopup [expr int($ycanvas + [winfo rooty $tkcanvas] - $top_yview_pix)]
+    set xpopup [expr int(($xcanvas * $zdepth) + [winfo rootx $tkcanvas] - $viewX)]
+    set ypopup [expr int(($ycanvas * $zdepth) + [winfo rooty $tkcanvas] - $viewY)]
+
     tk_popup ${popup} ${xpopup} ${ypopup} 0
 }
 
@@ -379,6 +447,7 @@ proc ::pdtk_canvas::finished_loading_file {mytoplevel} {
 # check or uncheck the "edit" menu item
 proc ::pdtk_canvas::pdtk_canvas_editmode {mytoplevel state} {
     set ::editmode_button $state
+    set ::editmode_state $state
     set ::editmode($mytoplevel) $state
     event generate $mytoplevel <<EditMode>>
 }
@@ -395,7 +464,18 @@ proc pdtk_undomenu {mytoplevel undoaction redoaction} {
 # This proc configures the scrollbars whenever anything relevant has
 # been updated.  It should always receive a tkcanvas, which is then
 # used to generate the mytoplevel, needed to address the scrollbars.
-proc ::pdtk_canvas::pdtk_canvas_getscroll {tkcanvas} {
+# If the optional second parameter is 1, the operation is executed immediately.
+# Otherwise, it is deferred after 'idle'.
+proc ::pdtk_canvas::pdtk_canvas_getscroll {tkcanvas {immediate 0}} {
+    # delay until we are ready
+    if {$immediate} {
+        ::pdtk_canvas::do_getscroll $tkcanvas
+    } else {
+        after idle [list ::pdtk_canvas::do_getscroll $tkcanvas]
+    }
+}
+
+proc ::pdtk_canvas::do_getscroll {tkcanvas} {
     if {! [winfo exists $tkcanvas]} {
         return
     }
@@ -403,7 +483,7 @@ proc ::pdtk_canvas::pdtk_canvas_getscroll {tkcanvas} {
     set height [winfo height $tkcanvas]
     set width [winfo width $tkcanvas]
 
-    set bbox [$tkcanvas bbox all]
+    set bbox [::pd_canvaszoom::canvas::$tkcanvas bbox all]
     if {$bbox eq "" || [llength $bbox] != 4} {return}
     set xupperleft [lindex $bbox 0]
     set yupperleft [lindex $bbox 1]
@@ -436,9 +516,19 @@ proc ::pdtk_canvas::pdtk_canvas_getscroll {tkcanvas} {
 proc ::pdtk_canvas::scroll {tkcanvas axis amount} {
     if {$axis eq "x" && $::xscrollable($tkcanvas) == 1} {
         $tkcanvas xview scroll [expr {- ($amount)}] units
+        return
     }
     if {$axis eq "y" && $::yscrollable($tkcanvas) == 1} {
         $tkcanvas yview scroll [expr {- ($amount)}] units
+        return
+    }
+    if {$axis eq "xy" } {
+        # TclTk>=9 has 2D scrolling
+        lassign [tk::PreciseScrollDeltas $amount] deltaX deltaY
+        if {$deltaX != 0 || $deltaY != 0} {
+            tk::ScrollByPixels $tkcanvas $deltaX $deltaY
+        }
+        return
     }
 }
 
@@ -472,26 +562,40 @@ proc ::pdtk_canvas::pdtk_canvas_setparents {mytoplevel args} {
 
 # receive information for setting the info in the title bar of the window
 proc ::pdtk_canvas::pdtk_canvas_reflecttitle {mytoplevel \
-                                              path name arguments dirty} {
+                                              path name arguments dirty \
+                                              {editmode 0}} {
     set path [::pdtk_text::unescape $path]
     set name [::pdtk_text::unescape $name]
     set arguments [::pdtk_text::unescape $arguments]
     set name [::pdtk_canvas::cleanname "$name"]
+
+    set dirtychar {}
+    if {$dirty} {
+        set dirtychar "*"
+    }
+
+    set editstr {}
+    if {$editmode} {
+        lappend editstr [_ "edit mode"]
+    }
+
+    if {$editstr ne {} } {
+        set editstr " \[[join $editstr {, }]\]"
+    }
+
     set ::windowname($mytoplevel) $name
     set ::pdtk_canvas::::window_fullname($mytoplevel) "$path/$name"
     if {$::windowingsystem eq "aqua"} {
+        # on macOS, the dirtiness is set via a window attribute
+        set dirtychar ""
         wm attributes $mytoplevel -modified $dirty
         if {[file exists "$path/$name"]} {
             # for some reason -titlepath can still fail so just catch it
             if [catch {wm attributes $mytoplevel -titlepath "$path/$name"}] {
-                wm title $mytoplevel "$path/$name"
             }
         }
-        wm title $mytoplevel "$name$arguments"
-    } else {
-        if {$dirty} {set dirtychar "*"} else {set dirtychar " "}
-        wm title $mytoplevel "$name$dirtychar$arguments - $path"
     }
+    wm title $mytoplevel "${dirtychar}${name}${arguments}${editstr} - ${path}"
 }
 
 #------------------------------------------------------------------------------#
@@ -511,101 +615,259 @@ proc ::pdtk_canvas::cleanname {name} {
 
 proc ::pdtk_canvas::cords_to_foreground {mytoplevel {state 1}} {
     if {$::pdtk_canvas::enable_cords_to_foreground} {
-        set col black
         if { $state == 0 } {
-            set col lightgrey
-        }
-        foreach id [$mytoplevel find withtag {cord && !selected}] {
-            # don't apply backgrouding on selected (blue) lines
-            if { [lindex [$mytoplevel itemconfigure $id -fill] 4 ] ne "blue" } {
-                $mytoplevel itemconfigure $id -fill $col
+            # while connecting, the other cords are dimmed: use the
+            # "cord_dimmed" color if get_color gives one (so it can be
+            # overridden), else blend the cursor color into the background
+            # (or light grey if that isn't possible)
+            set dimmed [get_color cord_dimmed $mytoplevel]
+            if {$dimmed eq ""} {
+                set dimmed lightgrey
+                if {![catch {
+                        set bg [winfo rgb $mytoplevel [$mytoplevel cget -background]]
+                        set fg [winfo rgb $mytoplevel [$mytoplevel cget -insertbackground]]}]} {
+                    set k 0.83
+                    set newbg {}
+                    foreach b $bg f $fg {
+                        lappend newbg [expr {int(($b * $k + $f * (1 - $k)) / 256)}]
+                    }
+                    set dimmed [format #%02x%02x%02x {*}$newbg]
+                }
+            }
+            # don't apply backgrounding on selected lines
+            $mytoplevel itemconfigure {cord && !selected} -fill $dimmed
+        } else {
+            # put back each cord's color according to its role (the default
+            # is the foreground color, as sent by Pd)
+            if {[catch {getcolor $mytoplevel foreground} col]} {
+                set col black
+            }
+            foreach role {signal_cord msg_cord} {
+                $mytoplevel itemconfigure "$role && !selected" \
+                    -fill [get_color $role $mytoplevel $col]
             }
         }
     }
 }
 
+proc ::pdtk_canvas::update_selection {c state tags} {
+    if {![winfo exists ${c}]} {
+        return
+    }
+    if { ${state} } {
+        foreach t ${tags} {
+            ${c} addtag "selected" withtag ${t}
+        }
+    } else {
+        foreach t ${tags} {
+            ${c} dtag ${t} "selected"
+        }
+    }
+}
+
+# ------------------- convenience functions ----------------
+
+# IEM GUIs make heavy use of double-tagging (one for the graphical element,
+# one for the whole object) - but the rest of the code is single-tag.  If
+# we can ever get a rewrite of teh IEM GUIs we can drop the group tag.
+# Meanwhile, to avoid trouble with empty strings, a grouptag of "-" means
+# "no group tag".
+
+proc pdtk_canvas_create_line {canvas tag grouptag dashed width color args} {
+    if ($dashed) { set dashoption "-dash -"; } else {set dashoption "" }
+
+    $canvas create line {*}[concat $args $dashoption] \
+        -width $width -fill [::pdtk_canvas::color_arg $canvas $color] \
+        -tags [concat $tag $grouptag]
+}
+
+# special version above for patchcords, adding "cord" to tags so that
+#  the "raise cords" command in g_text.c will work.  In gtk we'll do this
+#  a better way.
+
+proc pdtk_canvas_create_patchcord {canvas tag grouptag unused width color args} {
+    lassign $args x1 y1 x2 y2
+    # tag the cord with its color role (signal_cord or msg_cord) so that
+    # cords_to_foreground can find the right color again
+    set tags [list $tag cord]
+    if {[string index $color 0] eq "@"} {
+        lappend tags [string range [lindex $color 0] 1 end]
+    }
+    # (this also takes care of curved cords if ::curve_cords is set)
+    ::pdtk_canvas::pdtk_connect $x1 $y1 $x2 $y2 $width $tags $canvas $color
+
+}
+
+proc pdtk_canvas_create_poly {canvas tag filled bezier \
+    width fillcolor outlinecolor args} {
+    set fillcolor [::pdtk_canvas::color_arg $canvas $fillcolor]
+    set outlinecolor [::pdtk_canvas::color_arg $canvas $outlinecolor]
+    if ($filled) {
+        $canvas create polygon {*}$args \
+        -width $width -smooth $bezier -fill $fillcolor -outline $outlinecolor \
+            -tags $tag
+    } else {
+        $canvas create line {*}$args \
+            -width $width -smooth $bezier -fill $outlinecolor -tags $tag
+    }
+}
+
+proc pdtk_canvas_create_text {canvas x y text anchor font tags color} {
+    $canvas create text $x $y -text $text -anchor $anchor -font $font \
+        -tags $tags -fill [::pdtk_canvas::color_arg $canvas $color]
+}
+
+# set one color option (e.g. -fill or -outline) of the items with a tag
+proc pdtk_canvas_configure_color {canvas tag option color} {
+    $canvas itemconfigure $tag $option [::pdtk_canvas::color_arg $canvas $color]
+}
+
+proc pdtk_canvas_configure_line {canvas tag width color} {
+
+    $canvas itemconfigure $tag -width $width \
+        -fill [::pdtk_canvas::color_arg $canvas $color]
+}
+
+proc pdtk_canvas_create_rect {canvas tag grouptag width fill outline \
+    x1 y1 x2 y2} {
+
+    $canvas create rectangle $x1 $y1 $x2 $y2 -width $width \
+        -fill [::pdtk_canvas::color_arg $canvas $fill] \
+        -outline [::pdtk_canvas::color_arg $canvas $outline] \
+        -tags [list $tag $grouptag]
+}
+
+# this can configure rectangles or ovals:
+proc pdtk_canvas_configure_rect {canvas tag width fill outline} {
+
+    $canvas itemconfigure $tag -width $width \
+        -fill [::pdtk_canvas::color_arg $canvas $fill] \
+        -outline [::pdtk_canvas::color_arg $canvas $outline]
+}
+
+proc pdtk_canvas_create_oval {canvas tag grouptag width fill outline \
+    x1 y1 x2 y2} {
+
+    $canvas create oval $x1 $y1 $x2 $y2 -width $width \
+        -fill [::pdtk_canvas::color_arg $canvas $fill] \
+        -outline [::pdtk_canvas::color_arg $canvas $outline] \
+        -tags [list $tag $grouptag]
+}
+
+proc pdtk_text_select {canvas tag start end} {
+
+    if [expr $end > $start] {
+        $canvas select from $tag $start
+        $canvas select to $tag [expr $end - 1]
+        $canvas focus ""
+    } else {
+        $canvas select clear
+        $canvas icursor $tag $start
+        focus $canvas
+        $canvas focus $tag
+    }
+}
+
+proc pdtk_canvas_delete {canvas tag} {
+    $canvas delete $tag
+}
+
+proc pdtk_canvas_move {canvas tag dx dy} {
+    $canvas move $tag $dx $dy
+}
+
+proc pdtk_canvas_coords {canvas tag args} {
+    $canvas coords $tag $args
+}
+
 proc ::pdtk_canvas::pdtk_connect {x1 y1 x2 y2 width tags canv col} {
 # from pd-l2ork
-	if {$::curve_cords} {
-		set ymax 0;
-		set halfx [expr {($x2 - $x1)/2}]
-		set halfy [expr {($y2 - $y1)/2}]
-		set yoff [expr {abs($halfy)}]
-		if {$halfy >= 0} {
-			# second object is below the first
-			if {abs($halfx) <= 10} {
-				set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
-				if {$ymax > 10} {
-					set ymax 10
-				}
-			} else {
-				set ymax 10
-			}
-		} else {
-			# second object is above the first
-			set ymax 20
-		}
-		if {$yoff > $ymax} {
-			set yoff $ymax;
-		}
-		$canv create line $x1 $y1 $x1 [expr {$y1 + $yoff}] \
-			[expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
-			[expr {$y2 - $yoff}] $x2 $y2 -smooth 1 \
-			-width $width -tags $tags -fill [get_color $col $canv]
-	} else {
-		# have to set smooth and splinesteps in case it changes
-		$canv create line $x1 $y1 $x2 $y2 -width $width -tags $tags \
-			-smooth 1 -splinesteps 36  -fill [get_color $col $canv]
-	}
+    if {$::curve_cords} {
+        set ymax 0;
+        set halfx [expr {($x2 - $x1)/2}]
+        set halfy [expr {($y2 - $y1)/2}]
+        set yoff [expr {abs($halfy)}]
+        if {$halfy >= 0} {
+            # second object is below the first
+            if {abs($halfx) <= 10} {
+                set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
+                if {$ymax > 10} {
+                    set ymax 10
+                }
+            } else {
+                set ymax 10
+            }
+        } else {
+            # second object is above the first
+            set ymax 20
+        }
+        if {$yoff > $ymax} {
+            set yoff $ymax;
+        }
+        $canv create line $x1 $y1 $x1 [expr {$y1 + $yoff}] \
+            [expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
+            [expr {$y2 - $yoff}] $x2 $y2 -smooth 1 \
+            -width $width -tags $tags -fill [color_arg $canv $col]
+    } else {
+        # have to set smooth and splinesteps in case it changes
+        $canv create line $x1 $y1 $x2 $y2 -width $width -tags $tags \
+            -smooth 1 -splinesteps 36 -capstyle projecting \
+            -fill [color_arg $canv $col]
+    }
 }
 
 proc ::pdtk_canvas::pdtk_coords {x1 y1 x2 y2 tag canv} {
-	# from pd-l2ork
-	if {$::curve_cords} {
-		set ymax 0;
-		set halfx [expr {($x2 - $x1)/2}]
-		set halfy [expr {($y2 - $y1)/2}]
-		set yoff [expr {abs($halfy)}]
-		if {$halfy >= 0} {
-			# second object is below the first
-			if {abs($halfx) <= 10} {
-				set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
-				if {$ymax > 10} {
-					set ymax 10
-				}
-			} else {
-				set ymax 10
-			}
-		} else {
-			# second object is above the first
-			set ymax 20
-		}
-		if {$yoff > $ymax} {
-			set yoff $ymax;
-		}
-		${canv} coords $tag $x1 $y1 $x1 [expr {$y1 + $yoff}] \
-			[expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
-			[expr {$y2 - $yoff}] $x2 $y2
-	} else {
-		${canv} coords $tag $x1 $y1 $x2 $y2
-	}
-}
-
-# get color value for pd
-proc ::pdtk_canvas::get_color {type {canv 0}} {
-	return $::pd_colors($type)
-}
-
-# proc for configuring (color) options
-# takes a command, with list of alternating options and values to replace
-# options to replace must be at the end
-proc ::pdtk_canvas::set_option_types {canv num args} {
-    set last [expr {[llength $args] - 1}]
-    for {set i $last} {$i > [expr {$last - $num*2}]} {incr i -2} {
-        # pdwindow::post "color: [get_color [lindex $args $i]]\n"
-        set args [lreplace $args $i $i [get_color [lindex $args[set args {}] $i] $canv]]
+    # from pd-l2ork
+    if {$::curve_cords} {
+        set ymax 0;
+        set halfx [expr {($x2 - $x1)/2}]
+        set halfy [expr {($y2 - $y1)/2}]
+        set yoff [expr {abs($halfy)}]
+        if {$halfy >= 0} {
+            # second object is below the first
+            if {abs($halfx) <= 10} {
+                set ymax [expr {abs($halfy * pow($halfx/10.0, 2))}]
+                if {$ymax > 10} {
+                    set ymax 10
+                }
+            } else {
+                set ymax 10
+            }
+        } else {
+            # second object is above the first
+            set ymax 20
+        }
+        if {$yoff > $ymax} {
+            set yoff $ymax;
+        }
+        ${canv} coords $tag $x1 $y1 $x1 [expr {$y1 + $yoff}] \
+            [expr {$x1 + $halfx}] [expr {$y1 + $halfy}] $x2 \
+            [expr {$y2 - $yoff}] $x2 $y2
+    } else {
+        ${canv} coords $tag $x1 $y1 $x2 $y2
     }
-    # pdwindow::post "second args: $args\n"
-    {*}$args
 }
 
+# get color value for pd.
+# A role found in ::pd_colors (the user's override) always wins.  Otherwise
+# we use the color that Pd sent as <default> (which follows the foreground,
+# background, ... colors set via the "colors" message).  Roles without a
+# color from Pd keep their default in ::pd_colors.
+# Users can redefine this proc to do something fancier.
+proc ::pdtk_canvas::get_color {type {canv 0} {default {}}} {
+    if {[info exists ::pd_colors($type)]} {
+        return $::pd_colors($type)
+    }
+    return $default
+}
+
+# resolve a color argument as sent by Pd: either a plain color ("#rrggbb"),
+# or "@<role>" or "@<role> <default color>" for colors that can be
+# overridden via ::pd_colors
+proc ::pdtk_canvas::color_arg {canv value} {
+    if {[string index $value 0] ne "@"} {
+        return $value
+    }
+    lassign [string range $value 1 end] role default
+    return [get_color $role $canv $default]
+}

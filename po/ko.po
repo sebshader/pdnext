@@ -8,9 +8,9 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pure Data 0.53.0\n"
 "Report-Msgid-Bugs-To: pd-dev@iem.at\n"
-"POT-Creation-Date: 2024-08-28 18:42+0200\n"
-"PO-Revision-Date: 2023-04-26 08:48+0000\n"
-"Last-Translator: simmon <simmon@nplob.com>\n"
+"POT-Creation-Date: 2026-09-03 18:02+0200\n"
+"PO-Revision-Date: 2025-08-01 09:02+0000\n"
+"Last-Translator: umläute <dev@umlaeute.mur.at>\n"
 "Language-Team: Korean <https://hosted.weblate.org/projects/pure-data/pure-"
 "data/ko/>\n"
 "Language: ko\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 4.18-dev\n"
+"X-Generator: Weblate 5.13-dev\n"
 
 msgid "linear"
 msgstr "선형"
@@ -133,6 +133,9 @@ msgstr "장치"
 msgid "Window"
 msgstr "창"
 
+msgid "Tools"
+msgstr ""
+
 msgid "Help"
 msgstr "도움말"
 
@@ -218,6 +221,10 @@ msgstr "출력 장치"
 msgid "Use Multiple Devices"
 msgstr "다수의 장치를 사용하기"
 
+#, fuzzy
+msgid "Rescan Devices"
+msgstr "입력 장치"
+
 msgid "Audio System"
 msgstr ""
 
@@ -250,6 +257,56 @@ msgstr "오디오 설정"
 
 msgid "Save All Settings"
 msgstr "모든 설정을 저장"
+
+#, tcl-format
+msgid "Shortcut#%d"
+msgstr ""
+
+msgid ""
+"To edit a keyboard shortcut, double-click on the corresponding event (or "
+"shortcut) and type a new accelerator.\n"
+"Use right-click for a context-menu to remove shortcuts."
+msgstr ""
+
+msgid ""
+"Allow single-character shortcuts.\n"
+"DANGER: this can seriously impact the patching workflow."
+msgstr ""
+
+#, fuzzy
+msgid "Search shortcuts:"
+msgstr "검색 결과"
+
+msgid "Event"
+msgstr ""
+
+msgid "Reset to previous state"
+msgstr ""
+
+msgid "Reset to defaults"
+msgstr ""
+
+msgid "Edit shortcut"
+msgstr ""
+
+msgid "Delete shortcut"
+msgstr ""
+
+msgid "Add shortcut"
+msgstr ""
+
+msgid "Delete shortcuts"
+msgstr ""
+
+msgid "Shortcut in use!"
+msgstr ""
+
+#, tcl-format
+msgid "The shortcut '%1$s' is already used for the '%2$s' event."
+msgstr ""
+
+msgid "Please remove the old shortcut before assigning it to a new event."
+msgstr ""
 
 msgid "WARNING: unknown graphme flags received in pdtk_canvas_dialog"
 msgstr ""
@@ -290,6 +347,9 @@ msgstr "여백:"
 
 msgid "Y range: from"
 msgstr "Y값 범위: 최소"
+
+msgid "Object:"
+msgstr "오브젝트:"
 
 msgid "Data Properties"
 msgstr "데이터 속성"
@@ -575,9 +635,6 @@ msgstr "경로 [%s]를 수정하기"
 msgid "Patch Windows"
 msgstr "Pd 창"
 
-msgid "Zoom New Windows"
-msgstr "새 창을 확대"
-
 #, fuzzy
 msgid "GUI Settings"
 msgstr "GUI 설정을 제거하였습니다"
@@ -615,6 +672,9 @@ msgstr "환경설정"
 #, fuzzy
 msgid "deken preferences"
 msgstr "Deken %s 환경설정"
+
+msgid "keyboard shortcuts"
+msgstr ""
 
 #, fuzzy
 msgid "misc preferences"
@@ -709,6 +769,10 @@ msgid "using font: %1$s %2$s"
 msgstr "폰트를 사용: %1$s %2$s"
 
 #, tcl-format
+msgid "Ignoring non-existant plugin '%s'"
+msgstr ""
+
+#, tcl-format
 msgid "'%1$s' already loaded, ignoring: '%2$s'"
 msgstr "'%1$s'은(는) 이미 로드되었습니다. '%2$s'은(는) 무시되었습니다"
 
@@ -738,6 +802,10 @@ msgstr ""
 #, fuzzy
 msgid "Failed to start Pd-core"
 msgstr "'%s'을(를) 설치하는 데 실패했습니다!"
+
+#, tcl-format
+msgid "Default zoom level: %d%%"
+msgstr ""
 
 msgid "(Tcl) MISSING CLOSE-BRACE '}': "
 msgstr "(Tcl) MISSING CLOSE-BRACE '}': "
@@ -848,11 +916,29 @@ msgstr "잔여 파일 '%s'을(를) 제거하지 못했습니다"
 msgid "Unable to rename downloaded file to '%s'"
 msgstr "다운로드 된 파일의 이름을 '%s'로 수정하지 못했습니다"
 
+msgid "~"
+msgstr "~"
+
+#, fuzzy
+msgid "Search URLs:"
+msgstr "검색 결과"
+
+#, fuzzy
+msgid "Additional search URLs"
+msgstr "검색경로에 %s을(를) 추가했습니다"
+
+msgid "Ephemeral search URLs"
+msgstr ""
+
 msgid "Create"
 msgstr "생성"
 
 msgid "Check"
 msgstr "체크"
+
+#, fuzzy
+msgid "Deken Installation Target"
+msgstr "설치에 실패했습니다!"
 
 msgid "Installation options:"
 msgstr "설치 옵션:"
@@ -871,6 +957,17 @@ msgstr "설치 후에도 패키지 파일을 유지"
 
 msgid "Add newly installed libraries to Pd's search path"
 msgstr "Pd의 검색 경로에 새로 설치된 라이브러리를 추가"
+
+#, fuzzy
+msgid "- Always add to search path"
+msgstr "검색경로에 %s을(를) 추가했습니다"
+
+#, fuzzy
+msgid "- Never add to search path"
+msgstr "저장경로에 %s를 추가하지 못했습니다"
+
+msgid "- Prompt before adding"
+msgstr ""
 
 msgid "Platform settings:"
 msgstr "플랫폼 설정:"
@@ -922,6 +1019,19 @@ msgstr "TAR 파일"
 
 msgid "All Files"
 msgstr "모든 파일"
+
+#, tcl-format
+msgid "Installing incompatible architecture of '%s'."
+msgstr ""
+
+msgid "Replacing library with incompatible architecture!"
+msgstr ""
+
+#, tcl-format
+msgid ""
+"Do you want to replace the library '%1$s' in '%2$s' with a version that is "
+"incompatible with your computer?"
+msgstr ""
 
 #, tcl-format
 msgid "Uninstalling previous installation of '%s'"
@@ -996,11 +1106,18 @@ msgstr "설치"
 msgid "%s%% of download completed"
 msgstr "다운로드 %s%% 완료"
 
-msgid "Enter an exact library or object name."
+#, fuzzy
+msgid "Enter a library or object name."
 msgstr "정확한 라이브러리 혹은 오브젝트의 이름을 입력하십시오."
 
 msgid "e.g. 'freeverb~'"
 msgstr "예) 'freeverb~'"
+
+msgid "By default this will find anything that contains the search word(s)."
+msgstr ""
+
+msgid "If you enable 'exact search' mode, only exact matches are considered."
+msgstr ""
 
 msgid "Use the '*' wildcard to match any number of characters."
 msgstr "검색 결과와 글자를 일치시키기 위해 별표 '*'를 사용하십시오."
@@ -1047,6 +1164,9 @@ msgstr "전부"
 msgid "translations"
 msgstr "번역"
 
+msgid "exact search"
+msgstr ""
+
 msgid "Only install externals uploaded by people you trust."
 msgstr "오직 신뢰할 수 있는 사람들이 업로드한 익스터널만 설치하십시오."
 
@@ -1073,6 +1193,10 @@ msgstr "검색 결과"
 
 msgid "Log"
 msgstr "로그"
+
+#, fuzzy
+msgid "Searching for all packages..."
+msgstr "\"%s\"을(를) 검색하고 있습니다..."
 
 #, tcl-format
 msgid "Searching for \"%s\"..."
@@ -1115,12 +1239,12 @@ msgstr "'%s'의 다운로드 취소됨: 설치 경로가 지정되지 않았습�
 msgid "Installing to non-existent directory failed"
 msgstr "존재하지 않는 설치경로이므로 설치에 실패하였습니다"
 
+msgid "Directory does not exist!"
+msgstr "경로가 존재하지 않습니다!"
+
 #, tcl-format
 msgid "Unable to install to '%s'"
 msgstr "'%s'에 설치하지 못했습니다"
-
-msgid "Directory does not exist!"
-msgstr "경로가 존재하지 않습니다!"
 
 msgid "Directory is not writable!"
 msgstr "경로에 쓸 수 없습니다!"
@@ -1160,6 +1284,14 @@ msgstr "[deken] deken-plugin.tcl (Pd 익스터널 검색)이 %s로부터 로드�
 #, tcl-format
 msgid "[deken] Platform detected: %s"
 msgstr "[deken] 플랫폼이 감지되었습니다: %s"
+
+#, tcl-format
+msgid "Could not find a menu for adding '%s'"
+msgstr ""
+
+#, fuzzy, tcl-format
+msgid "Downgrading %1$s to %2$s"
+msgstr "'%s'을(를) 다운로드 하고 있습니다"
 
 #, tcl-format
 msgid "Searching on %s..."
@@ -1833,6 +1965,16 @@ msgstr "기본 플랫폼: %s"
 msgid "Print..."
 msgstr "인쇄..."
 
+msgid "single precision"
+msgstr ""
+
+msgid "double precision"
+msgstr ""
+
+#, tcl-format
+msgid "%dbit-floats"
+msgstr ""
+
 #, tcl-format
 msgid "ignoring '%s': doesn't exist"
 msgstr "'%s' 무시: 존재하지 않습니다"
@@ -1844,23 +1986,41 @@ msgstr "Pd에 대하여"
 msgid "couldn't read \"%s\" document"
 msgstr "\"%s\" 문서를 읽지 못했습니다"
 
+msgid "New"
+msgstr "새로 만들기"
+
+msgid "Open"
+msgstr "열기"
+
+msgid "Open Recent"
+msgstr "최근 패치를 열기"
+
 msgid "Save"
 msgstr "저장"
 
 msgid "Save As..."
 msgstr "다른 이름으로 저장..."
 
+msgid "Quit"
+msgstr "종료"
+
+msgid "Undo"
+msgstr "되돌리기"
+
+msgid "Redo"
+msgstr "되돌리기 취소"
+
+msgid "Cut"
+msgstr "잘라내기"
+
 msgid "Paste Replace"
 msgstr "붙여넣기 대체"
 
+msgid "Select All"
+msgstr "모두 선택"
+
 msgid "Duplicate"
 msgstr "복제"
-
-msgid "Zoom In"
-msgstr "확대"
-
-msgid "Zoom Out"
-msgstr "축소"
 
 msgid "Tidy Up"
 msgstr "선 정리"
@@ -1871,32 +2031,21 @@ msgstr "선택된 오브젝트를 연결(해제)"
 msgid "Triggerize"
 msgstr "트리거"
 
-msgid "Edit Mode"
-msgstr "편집 모드"
+msgid "Zoom In"
+msgstr "확대"
 
-msgid "Undo"
-msgstr "되돌리기"
+msgid "Zoom Out"
+msgstr "축소"
 
-msgid "Redo"
-msgstr "되돌리기 취소"
-
-msgid "New"
-msgstr "새로 만들기"
-
-msgid "Open"
-msgstr "열기"
-
-msgid "Message..."
-msgstr "메시지..."
-
-msgid "Cut"
-msgstr "잘라내기"
-
-msgid "Select All"
-msgstr "모두 선택"
+#, fuzzy
+msgid "Reset Zoom"
+msgstr "초기화"
 
 msgid "Clear Console"
 msgstr "콘솔 창 지우기"
+
+msgid "Edit Mode"
+msgstr "편집 모드"
 
 msgid "Object"
 msgstr "오브젝트"
@@ -1915,6 +2064,10 @@ msgstr "심볼"
 
 msgid "Comment"
 msgstr "코멘트"
+
+#, fuzzy
+msgid "Scalar"
+msgstr "크기"
 
 msgid "Graph"
 msgstr "그래프"
@@ -1937,9 +2090,6 @@ msgstr "DSP 끄기"
 msgid "Test Audio and MIDI..."
 msgstr "오디오와 MIDI 테스트..."
 
-msgid "Load Meter"
-msgstr "미터 로드"
-
 msgid "Audio Settings..."
 msgstr "오디오 설정..."
 
@@ -1961,8 +2111,17 @@ msgstr "다음 창"
 msgid "Previous Window"
 msgstr "이전 창"
 
+msgid "Close subwindows"
+msgstr ""
+
 msgid "Parent Window"
 msgstr "부모 창"
+
+msgid "Load Meter"
+msgstr "미터 로드"
+
+msgid "Message..."
+msgstr "메시지..."
 
 msgid "HTML Manual..."
 msgstr "HTML 매뉴얼..."
@@ -1982,8 +2141,9 @@ msgstr "업데이트 체크"
 msgid "Report a bug"
 msgstr "버그 리포트"
 
-msgid "Clear Menu"
-msgstr "메뉴 초기화"
+#, fuzzy
+msgid "Clear Recent Files"
+msgstr "맥스 텍스트 파일"
 
 msgid ""
 "Delete all preferences?\n"
@@ -2018,18 +2178,16 @@ msgstr "모두 잊기..."
 msgid "Tabbed preferences"
 msgstr "환경설정"
 
-msgid "Open Recent"
-msgstr "최근 패치를 열기"
-
-msgid "Quit"
-msgstr "종료"
-
 #, tcl-format
 msgid "Do you want to save the changes you made in '%s'?"
 msgstr "'%s'에서 변경된 사항을 저장 하겠습니까?"
 
 msgid "Properties"
 msgstr "속성"
+
+#, fuzzy
+msgid "edit mode"
+msgstr "편집 모드"
 
 #, tcl-format
 msgid "Accept changes to '%s'?"
@@ -2055,6 +2213,10 @@ msgstr "오디오 켜기"
 
 msgid "Audio off"
 msgstr "오디오 끄기"
+
+#, fuzzy
+msgid "Find source"
+msgstr "지난 에러 찾기"
 
 msgid "Pd"
 msgstr "Pd"
@@ -2105,6 +2267,12 @@ msgstr "삭제"
 #, tcl-format
 msgid "ignoring '%s': doesn't look like a Pd file"
 msgstr "'%s' 무시: Pd 파일이 아닌 것 같습니다"
+
+#~ msgid "Zoom New Windows"
+#~ msgstr "새 창을 확대"
+
+#~ msgid "Clear Menu"
+#~ msgstr "메뉴 초기화"
 
 #~ msgid "(Tcl) MISSING CLOSE-BRACKET ']': "
 #~ msgstr "(Tcl) MISSING CLOSE-BRACKET ']': "

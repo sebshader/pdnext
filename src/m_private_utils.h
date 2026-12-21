@@ -1,3 +1,5 @@
+#ifndef INCLUDED_M_PRIVATE_UTILS_H_
+#define INCLUDED_M_PRIVATE_UTILS_H_
 /* Copyright (c) 1997-1999 Miller Puckette and others.
 * For information on usage and redistribution, and for a DISCLAIMER OF ALL
 * WARRANTIES, see the file, "LICENSE.txt," in this distribution.  */
@@ -6,16 +8,8 @@
 
 /* NOTE: this file is an implementation detail of Pd, not to be in externals */
 
-#ifndef M_PRIVATE_UTILS_H
-#define M_PRIVATE_UTILS_H
-
 #ifndef PD_INTERNAL
 # error m_private_utils.h is a PRIVATE header. do *not* use it in your externals
-#endif
-
-#ifdef HAVE_CONFIG_H
-/* autotools might put all the HAVE_... defines into "config.h" */
-# include "config.h"
 #endif
 
 /* ------------------------------ atomics ----------------------------------- */
@@ -32,7 +26,7 @@
 #ifdef HAVE_C11_ATOMICS
 /* use C11 stdatomic if available. */
 #include <stdatomic.h>
-#define atomic_int _Atomic int
+/* atomic_int is defined in <stdatomic.h> */
 #define atomic_int_load atomic_load
 #define atomic_int_store atomic_store
 #define atomic_int_fetch_add atomic_fetch_add
@@ -156,6 +150,22 @@ static int atomic_int_compare_exchange(volatile int *ptr, int *expected, int des
 # endif
 #endif
 
+#ifdef __mips
+# if !defined(LITTLE_ENDIAN)
+#  define LITTLE_ENDIAN 1234
+# endif
+# if !defined(BIG_ENDIAN)
+#  define BIG_ENDIAN 4321
+# endif
+# if !defined(BYTE_ORDER)
+#  if defined(MIPSEL)
+#   define BYTE_ORDER LITTLE_ENDIAN
+#  elif defined(MIPSEB)
+#   define BYTE_ORDER BIG_ENDIAN
+#  endif
+# endif
+#endif
+
 #if !defined(BYTE_ORDER) || !defined(LITTLE_ENDIAN)
 # if defined(__GNUC__) && defined(_XOPEN_SOURCE)
 #  warning unable to detect endianness (continuing anyhow)
@@ -164,4 +174,32 @@ static int atomic_int_compare_exchange(volatile int *ptr, int *expected, int des
 # endif
 #endif
 
-#endif /* M_PRIVATE_UTILS_H */
+/* isnan()/isinf()/isfinite() might be missing */
+#if NO_ISNAN
+# include <math.h>
+# include "m_pd.h"
+PD_INLINE int pd_isnan(t_float f) { return ((f) != (f)); }
+# undef isnan
+# define isnan pd_isnan
+#endif
+
+#if NO_ISINF
+# include <math.h>
+# include "m_pd.h"
+# ifndef INFINITY
+#  define INFINITY (1.0/0.0)
+# endif
+PD_INLINE int pd_isinf(t_float f) { return f == INFINITY || f == -INFINITY; }
+# undef isinf
+# define isinf pd_isinf
+#endif
+
+#if NO_ISFINITE
+# include <math.h>
+# include "m_pd.h"
+PD_INLINE int pd_isfinite(t_float f) { return !isinf(f) && !isnan(f); }
+# undef isfinite
+# define isfinite pd_isfinite
+#endif
+
+#endif /* INCLUDED_M_PRIVATE_UTILS_H_ */

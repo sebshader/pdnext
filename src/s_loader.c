@@ -32,6 +32,10 @@
 
 typedef void (*t_xxx)(void);
 
+/* forward declarations */
+void push_loadsym(t_symbol*s);
+t_symbol*pop_loadsym(void);
+
 /* naming convention for externs.  The names are kept distinct for those
 who wish to make "fat" externs compiled for many platforms.  Less specific
 fallbacks are provided, primarily for back-compatibility; these suffice if
@@ -480,7 +484,7 @@ int sys_loadlib_iter(const char *path, struct _loadlib_data *data)
     return (ok == 0);
 }
 
-int sys_load_lib(t_canvas *canvas, const char *classname)
+int do_load_lib(t_canvas *canvas, const char *classname)
 {
     int dspstate = canvas_suspend_dsp();
     struct _loadlib_data data;
@@ -488,17 +492,25 @@ int sys_load_lib(t_canvas *canvas, const char *classname)
     data.ok = 0;
 
     if (sys_onloadlist(classname))
-        return (1); /* if lib is already loaded, dismiss. */
+    {
+         /* if lib is already loaded, dismiss. */
+        data.ok = 1;
+        goto cleanup;
+    }
 
         /* if classname is absolute, try this first */
     if (sys_isabsolutepath(classname))
     {
             /* this is just copied from sys_open_absolute()
                LATER avoid code duplication */
-        char dirbuf[MAXPDSTRING], *z = strrchr(classname, '/');
+        char dirbuf[MAXPDSTRING];
+        const char *z = strrchr(classname, '/');
         int dirlen;
         if (!z)
-            return (0);
+        {
+            data.ok = 0;
+            goto cleanup;
+        }
         dirlen = (int)(z - classname);
         if (dirlen > MAXPDSTRING-1)
             dirlen = MAXPDSTRING-1;
@@ -520,10 +532,20 @@ int sys_load_lib(t_canvas *canvas, const char *classname)
     if(data.ok)
       sys_putonloadlist(classname);
 
-
+ cleanup:
     canvas_resume_dsp(dspstate);
     return data.ok;
 }
+
+int sys_load_lib(t_canvas *canvas, const char *classname)
+{
+    int result = 0;
+    push_loadsym(gensym(classname));
+    result = do_load_lib(canvas, classname);
+    pop_loadsym();
+    return result;
+}
+
 
 int sys_run_scheduler(const char *externalschedlibname,
     const char *sys_extraflagsstring)
@@ -586,6 +608,7 @@ int sys_run_scheduler(const char *externalschedlibname,
 
 /* abstraction loading */
 void canvas_popabstraction(t_canvas *x);
+void canvas_restoreunclosed(t_canvas *owner, const char *source);
 int pd_setloadingabstraction(t_symbol *sym);
 
 static t_pd *do_create_abstraction(t_symbol*s, int argc, t_atom *argv)
@@ -616,6 +639,7 @@ static t_pd *do_create_abstraction(t_symbol*s, int argc, t_atom *argv)
             canvas_setargs(argc, argv);
 
             binbuf_evalfile(gensym(nameptr), gensym(dirbuf));
+            canvas_restoreunclosed((t_canvas *)was, nameptr);
             if (s__X.s_thing && was != s__X.s_thing)
                 canvas_popabstraction((t_canvas *)(s__X.s_thing));
             else s__X.s_thing = was;
@@ -689,7 +713,9 @@ t_method sys_getfunbyname(const char *name)
             GetLastError());
         return NULL;
     }
-#else
+#elif HAVE_LIBDL
     return (t_method)dlsym(dlopen(NULL, RTLD_NOW), name);
+#else
+    return NULL;
 #endif
 }

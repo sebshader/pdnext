@@ -34,6 +34,7 @@ nobase_dist_libpd_DATA = \
      ./1.manual/resources/2.1.12.png \
      ./1.manual/resources/2.1.13.png \
      ./1.manual/resources/2.1.14.png \
+     ./1.manual/resources/2.1.15.png \
      ./1.manual/resources/2.1.2.png \
      ./1.manual/resources/2.1.3.png \
      ./1.manual/resources/2.1.4.png \
@@ -104,6 +105,8 @@ nobase_dist_libpd_DATA = \
      ./1.manual/resources/2.4.9.png \
      ./1.manual/resources/2.5.1.png \
      ./1.manual/resources/2.6.1.png \
+     ./1.manual/resources/2.7.1.png \
+     ./1.manual/resources/2.7.2.png \
      ./1.manual/resources/2.8.1.png \
      ./1.manual/resources/2.8.2.png \
      ./1.manual/resources/2.8.3.png \
@@ -136,12 +139,12 @@ nobase_dist_libpd_DATA = \
      ./1.manual/resources/4.4.2.png \
      ./1.manual/resources/4.4.3.png \
      ./1.manual/index.htm \
-     ./1.manual/resources/chapter1.htm \
-     ./1.manual/resources/chapter2.htm \
-     ./1.manual/resources/chapter3.htm \
-     ./1.manual/resources/chapter4.htm \
-     ./1.manual/resources/chapter5.htm \
-     ./1.manual/resources/chapter6.htm \
+     ./1.manual/1.introduction.htm \
+     ./1.manual/2.theory.of.operation.htm \
+     ./1.manual/3.installing.configuring.htm \
+     ./1.manual/4.externals.htm \
+     ./1.manual/5.current.status.htm \
+     ./1.manual/6.building.from.source.htm \
      ./2.control.examples/00.INTRO.txt \
      ./2.control.examples/01.PART1.hello.pd \
      ./2.control.examples/02.editing.pd \
@@ -305,10 +308,10 @@ nobase_dist_libpd_DATA = \
      ./3.audio.examples/sampvoice2.pd \
      ./3.audio.examples/shepvoice.pd \
      ./3.audio.examples/spectrum-partial.pd \
-     ./4.data.structures/01.scalars.pd \
+     ./4.data.structures/01.introduction.pd \
      ./4.data.structures/02.getting.data.pd \
-     ./4.data.structures/03.setting.data.pd \
-     ./4.data.structures/04.append.pd \
+     ./4.data.structures/03.appending.and.changing.pd \
+     ./4.data.structures/04.editing.pd \
      ./4.data.structures/05.symbol.text.pd \
      ./4.data.structures/06.array.pd \
      ./4.data.structures/07.graph.on.parent.pd \
@@ -341,6 +344,7 @@ nobase_dist_libpd_DATA = \
      ./5.reference/bang~-help.pd \
      ./5.reference/binops-help.pd \
      ./5.reference/binops-other-help.pd \
+     ./5.reference/binops-other-tilde-help.pd \
      ./5.reference/binops-tilde-help.pd \
      ./5.reference/biquad~-help.pd \
      ./5.reference/block~-help.pd \
@@ -353,6 +357,7 @@ nobase_dist_libpd_DATA = \
      ./5.reference/clone-abs-a.pd \
      ./5.reference/clone-abs-b.pd \
      ./5.reference/clone-abs-c.pd \
+     ./5.reference/clone-abs-d.pd \
      ./5.reference/clone-help.pd \
      ./5.reference/cnv-help.pd \
      ./5.reference/cos~-help.pd \
@@ -437,9 +442,10 @@ nobase_dist_libpd_DATA = \
      ./5.reference/setsize-help.pd \
      ./5.reference/setsize.txt \
      ./5.reference/sig~-help.pd \
+     ./5.reference/siginfo~-help.pd \
      ./5.reference/sliders-help.pd \
      ./5.reference/slop~-help.pd \
-     ./5.reference/snake-tilde-help.pd \
+     ./5.reference/snake~-help.pd \
      ./5.reference/snapshot~-help.pd \
      ./5.reference/soundfiler-help.pd \
      ./5.reference/spigot-help.pd \
@@ -527,6 +533,7 @@ nobase_dist_libpd_DATA = \
      ./8.topics/slop-tilde-1-curves.png \
      ./8.topics/slop-tilde.htm \
      ./sound/bell.aiff \
+     ./sound/stereo.wav \
      ./sound/voice.wav \
      ./sound/voice2.wav \
      $(empty)

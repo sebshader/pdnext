@@ -35,12 +35,15 @@ for example, defines this in the file d_fft_mayer.c or d_fft_fftsg.c. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#ifdef _WIN32
+
+#ifdef HAVE_ALLOCA_H
+# include <alloca.h> /* linux, mac, mingw, cygwin,... */
+#elif defined _WIN32
 # include <malloc.h> /* MSVC or mingw on windows */
-#elif defined(__linux__) || defined(__APPLE__)
-# include <alloca.h> /* linux, mac, mingw, cygwin */
 #endif
+
 #include <stdlib.h>
+
 #ifdef _MSC_VER
 #pragma warning( disable : 4244 )
 #pragma warning( disable : 4305 )
@@ -1305,7 +1308,9 @@ static t_int *sigmund_perform(t_int *w)
 static void *sigmund_new(t_symbol *s, int argc, t_atom *argv)
 {
     t_sigmund *x = (t_sigmund *)pd_new(sigmund_class);
+    t_float npts;
     sigmund_preinit(x);
+    npts = x->x_npts;
 
     while (argc > 0)
     {
@@ -1329,7 +1334,7 @@ static void *sigmund_new(t_symbol *s, int argc, t_atom *argv)
 #endif
         else if (!strcmp(firstarg->s_name, "-npts") && argc > 1)
         {
-            x->x_npts = atom_getfloatarg(1, argc, argv);
+            npts = atom_getfloatarg(1, argc, argv);
             argc -= 2; argv += 2;
         }
         else if (!strcmp(firstarg->s_name, "-hop") && argc > 1)
@@ -1371,7 +1376,7 @@ static void *sigmund_new(t_symbol *s, int argc, t_atom *argv)
         {
             sigmund_nharmonics(x, atom_getfloatarg(1, argc, argv),
                 atom_getfloatarg(2, argc, argv));
-            argc -= 2; argv += 2;
+            argc -= 3; argv += 3;
         }
         else if (!strcmp(firstarg->s_name, "-amppowerlaw") && argc > 1)
         {
@@ -1480,7 +1485,10 @@ static void *sigmund_new(t_symbol *s, int argc, t_atom *argv)
         }
         else
         {
-            pd_error(x, "sigmund~: %s: unknown flag or argument missing",
+            if (argv->a_type == A_FLOAT)
+                pd_error(x, "sigmund~: argument '%g' ignored",
+                    atom_getfloatarg(0, argc, argv));
+            else pd_error(x, "sigmund~: %s: unknown flag or argument missing",
                 firstarg->s_name);
             argc--, argv++;
         }
@@ -1505,7 +1513,7 @@ static void *sigmund_new(t_symbol *s, int argc, t_atom *argv)
     
     x->x_infill = 0;
     x->x_countdown = 0;
-    sigmund_npts(x, x->x_npts);
+    sigmund_npts(x, npts);
     notefinder_init(&x->x_notefinder);
     sigmund_clear(x);
     return (x);

@@ -1,12 +1,15 @@
+#ifndef INCLUDED_D_SOUNDFILE_H_
+#define INCLUDED_D_SOUNDFILE_H_
 /* Copyright (c) 2019 Dan Wilcox.
 * For information on usage and redistribution, and for a DISCLAIMER OF ALL
 * WARRANTIES, see the file, "LICENSE.txt," in this distribution.  */
 
 /* soundfile formats and helper functions */
 
-#pragma once
-
 #include "m_pd.h"
+#ifdef HAVE_SYS_TYPES_H
+#include <sys/types.h>
+#endif
 #ifdef HAVE_UNISTD_H
 #include <unistd.h>
 #endif
@@ -19,8 +22,12 @@
 
 /* GLIBC large file support */
 #ifdef _LARGEFILE64_SOURCE
-#define lseek lseek64
-#define off_t __off64_t
+# define lseek lseek64
+# if HAVE_OFF64_T
+#  define off_t off64_t
+# else
+#  define off_t __off64_t
+# endif
 #endif
 
 /* MSVC doesn't define or uses different naming for these Posix types */
@@ -28,6 +35,7 @@
 #include <BaseTsd.h>
 typedef SSIZE_T ssize_t;
 #define off_t ssize_t
+#endif /* _MSC_VER */
 /* choose appropriate size if SSIZE_MAX is not defined */
 #ifndef SSIZE_MAX
 #ifdef _WIN64
@@ -36,7 +44,6 @@ typedef SSIZE_T ssize_t;
 #define SSIZE_MAX INT_MAX
 #endif
 #endif /* SSIZE_MAX */
-#endif /* _MSC_VER */
 
     /** should be large enough for all file type min sizes */
 #define SFHDRBUFSIZE 128
@@ -179,3 +186,5 @@ void swapstring4(char *foo, int doit);
 
     /** swap an 8 byte string in place if doit = 1, otherwise do nothing */
 void swapstring8(char *foo, int doit);
+
+#endif /* INCLUDED_D_SOUNDFILE_H_ */

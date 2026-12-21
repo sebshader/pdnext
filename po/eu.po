@@ -8,9 +8,9 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pure Data 0.43\n"
 "Report-Msgid-Bugs-To: pd-dev@iem.at\n"
-"POT-Creation-Date: 2024-08-28 18:42+0200\n"
-"PO-Revision-Date: 2022-10-30 07:04+0000\n"
-"Last-Translator: Max Neupert <abonnements@revolwear.com>\n"
+"POT-Creation-Date: 2026-09-03 18:02+0200\n"
+"PO-Revision-Date: 2025-08-01 09:02+0000\n"
+"Last-Translator: umläute <dev@umlaeute.mur.at>\n"
 "Language-Team: Basque <https://hosted.weblate.org/projects/pure-data/pure-"
 "data/eu/>\n"
 "Language: eu\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 4.14.2-dev\n"
+"X-Generator: Weblate 5.13-dev\n"
 
 msgid "linear"
 msgstr ""
@@ -147,6 +147,9 @@ msgstr "Media"
 msgid "Window"
 msgstr "Leihoa"
 
+msgid "Tools"
+msgstr ""
+
 msgid "Help"
 msgstr "Laguntza"
 
@@ -241,6 +244,10 @@ msgstr "Irteera gailuak"
 msgid "Use Multiple Devices"
 msgstr "Gailu anitz erabili"
 
+#, fuzzy
+msgid "Rescan Devices"
+msgstr "Sarrera gailuak"
+
 msgid "Audio System"
 msgstr ""
 
@@ -274,6 +281,56 @@ msgstr "Audioaren ezarpenak"
 
 msgid "Save All Settings"
 msgstr "Ezarpen guztiak gorde"
+
+#, tcl-format
+msgid "Shortcut#%d"
+msgstr ""
+
+msgid ""
+"To edit a keyboard shortcut, double-click on the corresponding event (or "
+"shortcut) and type a new accelerator.\n"
+"Use right-click for a context-menu to remove shortcuts."
+msgstr ""
+
+msgid ""
+"Allow single-character shortcuts.\n"
+"DANGER: this can seriously impact the patching workflow."
+msgstr ""
+
+#, fuzzy
+msgid "Search shortcuts:"
+msgstr "Bilatu"
+
+msgid "Event"
+msgstr ""
+
+msgid "Reset to previous state"
+msgstr ""
+
+msgid "Reset to defaults"
+msgstr ""
+
+msgid "Edit shortcut"
+msgstr ""
+
+msgid "Delete shortcut"
+msgstr ""
+
+msgid "Add shortcut"
+msgstr ""
+
+msgid "Delete shortcuts"
+msgstr ""
+
+msgid "Shortcut in use!"
+msgstr ""
+
+#, tcl-format
+msgid "The shortcut '%1$s' is already used for the '%2$s' event."
+msgstr ""
+
+msgid "Please remove the old shortcut before assigning it to a new event."
+msgstr ""
 
 msgid "WARNING: unknown graphme flags received in pdtk_canvas_dialog"
 msgstr ""
@@ -315,6 +372,9 @@ msgstr "Marjina:"
 
 msgid "Y range: from"
 msgstr "Y heina:"
+
+msgid "Object:"
+msgstr "Objektu:"
 
 #, fuzzy
 msgid "Data Properties"
@@ -620,10 +680,6 @@ msgid "Patch Windows"
 msgstr "Pd-en leihoa"
 
 #, fuzzy
-msgid "Zoom New Windows"
-msgstr "Leihoa"
-
-#, fuzzy
 msgid "GUI Settings"
 msgstr ".pdsettings fitxategia ezabatu da"
 
@@ -661,6 +717,9 @@ msgstr "Hobespenak"
 #, fuzzy
 msgid "deken preferences"
 msgstr "Hobespenak"
+
+msgid "keyboard shortcuts"
+msgstr ""
 
 #, fuzzy
 msgid "misc preferences"
@@ -752,6 +811,10 @@ msgid "using font: %1$s %2$s"
 msgstr ""
 
 #, tcl-format
+msgid "Ignoring non-existant plugin '%s'"
+msgstr ""
+
+#, tcl-format
 msgid "'%1$s' already loaded, ignoring: '%2$s'"
 msgstr ""
 
@@ -779,6 +842,10 @@ msgid "Pd startup failure"
 msgstr ""
 
 msgid "Failed to start Pd-core"
+msgstr ""
+
+#, tcl-format
+msgid "Default zoom level: %d%%"
 msgstr ""
 
 msgid "(Tcl) MISSING CLOSE-BRACE '}': "
@@ -890,10 +957,26 @@ msgstr ""
 msgid "Unable to rename downloaded file to '%s'"
 msgstr ""
 
+msgid "~"
+msgstr "~"
+
+#, fuzzy
+msgid "Search URLs:"
+msgstr "Bilatu"
+
+msgid "Additional search URLs"
+msgstr ""
+
+msgid "Ephemeral search URLs"
+msgstr ""
+
 msgid "Create"
 msgstr ""
 
 msgid "Check"
+msgstr ""
+
+msgid "Deken Installation Target"
 msgstr ""
 
 msgid "Installation options:"
@@ -912,6 +995,15 @@ msgid "Keep package files after installation"
 msgstr ""
 
 msgid "Add newly installed libraries to Pd's search path"
+msgstr ""
+
+msgid "- Always add to search path"
+msgstr ""
+
+msgid "- Never add to search path"
+msgstr ""
+
+msgid "- Prompt before adding"
 msgstr ""
 
 msgid "Platform settings:"
@@ -965,6 +1057,19 @@ msgstr "TAR Fitxategiak"
 #, fuzzy
 msgid "All Files"
 msgstr "Fitxategi guztiak"
+
+#, tcl-format
+msgid "Installing incompatible architecture of '%s'."
+msgstr ""
+
+msgid "Replacing library with incompatible architecture!"
+msgstr ""
+
+#, tcl-format
+msgid ""
+"Do you want to replace the library '%1$s' in '%2$s' with a version that is "
+"incompatible with your computer?"
+msgstr ""
 
 #, tcl-format
 msgid "Uninstalling previous installation of '%s'"
@@ -1038,10 +1143,16 @@ msgstr ""
 msgid "%s%% of download completed"
 msgstr ""
 
-msgid "Enter an exact library or object name."
+msgid "Enter a library or object name."
 msgstr ""
 
 msgid "e.g. 'freeverb~'"
+msgstr ""
+
+msgid "By default this will find anything that contains the search word(s)."
+msgstr ""
+
+msgid "If you enable 'exact search' mode, only exact matches are considered."
 msgstr ""
 
 msgid "Use the '*' wildcard to match any number of characters."
@@ -1087,6 +1198,9 @@ msgstr ""
 msgid "translations"
 msgstr ""
 
+msgid "exact search"
+msgstr ""
+
 msgid "Only install externals uploaded by people you trust."
 msgstr ""
 
@@ -1114,6 +1228,10 @@ msgstr "Bilatu"
 
 msgid "Log"
 msgstr ""
+
+#, fuzzy
+msgid "Searching for all packages..."
+msgstr "\"%s\"-ren aldaketak utzi..."
 
 #, tcl-format
 msgid "Searching for \"%s\"..."
@@ -1156,11 +1274,11 @@ msgstr ""
 msgid "Installing to non-existent directory failed"
 msgstr ""
 
-#, tcl-format
-msgid "Unable to install to '%s'"
+msgid "Directory does not exist!"
 msgstr ""
 
-msgid "Directory does not exist!"
+#, tcl-format
+msgid "Unable to install to '%s'"
 msgstr ""
 
 msgid "Directory is not writable!"
@@ -1199,6 +1317,14 @@ msgstr ""
 
 #, tcl-format
 msgid "[deken] Platform detected: %s"
+msgstr ""
+
+#, tcl-format
+msgid "Could not find a menu for adding '%s'"
+msgstr ""
+
+#, tcl-format
+msgid "Downgrading %1$s to %2$s"
 msgstr ""
 
 #, tcl-format
@@ -1854,6 +1980,16 @@ msgstr ""
 msgid "Print..."
 msgstr "Inprimatu..."
 
+msgid "single precision"
+msgstr ""
+
+msgid "double precision"
+msgstr ""
+
+#, tcl-format
+msgid "%dbit-floats"
+msgstr ""
+
 #, tcl-format
 msgid "ignoring '%s': doesn't exist"
 msgstr ""
@@ -1866,6 +2002,15 @@ msgstr "Pd-ri Buruz"
 msgid "couldn't read \"%s\" document"
 msgstr ""
 
+msgid "New"
+msgstr "Berria"
+
+msgid "Open"
+msgstr "Ireki"
+
+msgid "Open Recent"
+msgstr "Azkenaldi Ireki"
+
 msgid "Save"
 msgstr "Gorde"
 
@@ -1873,18 +2018,30 @@ msgstr "Gorde"
 msgid "Save As..."
 msgstr "Gorde Honela..."
 
+msgid "Quit"
+msgstr "Irten"
+
+#, fuzzy
+msgid "Undo"
+msgstr "Desegin"
+
+#, fuzzy
+msgid "Redo"
+msgstr "Berregin"
+
+msgid "Cut"
+msgstr "Mostu"
+
 msgid "Paste Replace"
 msgstr ""
 
 #, fuzzy
+msgid "Select All"
+msgstr "Guztia Aukeratu"
+
+#, fuzzy
 msgid "Duplicate"
 msgstr "Bikoiztu"
-
-msgid "Zoom In"
-msgstr ""
-
-msgid "Zoom Out"
-msgstr ""
 
 msgid "Tidy Up"
 msgstr "Txukuntzea"
@@ -1895,37 +2052,22 @@ msgstr ""
 msgid "Triggerize"
 msgstr ""
 
-#, fuzzy
-msgid "Edit Mode"
-msgstr "Edizio Modua"
+msgid "Zoom In"
+msgstr ""
 
-#, fuzzy
-msgid "Undo"
-msgstr "Desegin"
+msgid "Zoom Out"
+msgstr ""
 
-#, fuzzy
-msgid "Redo"
-msgstr "Berregin"
-
-msgid "New"
-msgstr "Berria"
-
-msgid "Open"
-msgstr "Ireki"
-
-msgid "Message..."
-msgstr "Mezua..."
-
-msgid "Cut"
-msgstr "Mostu"
-
-#, fuzzy
-msgid "Select All"
-msgstr "Guztia Aukeratu"
+msgid "Reset Zoom"
+msgstr ""
 
 #, fuzzy
 msgid "Clear Console"
 msgstr "Kontsola Garbitu"
+
+#, fuzzy
+msgid "Edit Mode"
+msgstr "Edizio Modua"
 
 msgid "Object"
 msgstr "Objektu"
@@ -1946,6 +2088,10 @@ msgstr "Sinboloa"
 #, fuzzy
 msgid "Comment"
 msgstr "Azalpen"
+
+#, fuzzy
+msgid "Scalar"
+msgstr "Eskala"
 
 msgid "Graph"
 msgstr "Grafikoa"
@@ -1970,10 +2116,6 @@ msgstr "DSP Itzali"
 msgid "Test Audio and MIDI..."
 msgstr "Audio eta MIDI Probatu..."
 
-#, fuzzy
-msgid "Load Meter"
-msgstr "Kontagailua Kargatu"
-
 msgid "Audio Settings..."
 msgstr "Audioaren Ezarpenak..."
 
@@ -1996,8 +2138,19 @@ msgstr "Leihoa"
 msgid "Previous Window"
 msgstr ""
 
+#, fuzzy
+msgid "Close subwindows"
+msgstr "Lehioa honetan itxi?"
+
 msgid "Parent Window"
 msgstr ""
+
+#, fuzzy
+msgid "Load Meter"
+msgstr "Kontagailua Kargatu"
+
+msgid "Message..."
+msgstr "Mezua..."
 
 msgid "HTML Manual..."
 msgstr ""
@@ -2019,8 +2172,8 @@ msgid "Report a bug"
 msgstr ""
 
 #, fuzzy
-msgid "Clear Menu"
-msgstr "Menua Garbitu"
+msgid "Clear Recent Files"
+msgstr "Max Testu Fitxategiak"
 
 msgid ""
 "Delete all preferences?\n"
@@ -2056,18 +2209,16 @@ msgstr ""
 msgid "Tabbed preferences"
 msgstr "Hobespenak"
 
-msgid "Open Recent"
-msgstr "Azkenaldi Ireki"
-
-msgid "Quit"
-msgstr "Irten"
-
 #, tcl-format
 msgid "Do you want to save the changes you made in '%s'?"
 msgstr "'%s' fitxategian egin dituzun aldaketak gorde nahi dituzu?"
 
 msgid "Properties"
 msgstr "Propietateak"
+
+#, fuzzy
+msgid "edit mode"
+msgstr "Edizio Modua"
 
 #, fuzzy, tcl-format
 msgid "Accept changes to '%s'?"
@@ -2092,6 +2243,10 @@ msgstr "Audioaren ezarpenak"
 
 msgid "Audio off"
 msgstr ""
+
+#, fuzzy
+msgid "Find source"
+msgstr "Azken Akatsa Bilatu"
 
 msgid "Pd"
 msgstr ""
@@ -2143,6 +2298,14 @@ msgstr "Array ezabatu"
 #, tcl-format
 msgid "ignoring '%s': doesn't look like a Pd file"
 msgstr ""
+
+#, fuzzy
+#~ msgid "Zoom New Windows"
+#~ msgstr "Leihoa"
+
+#, fuzzy
+#~ msgid "Clear Menu"
+#~ msgstr "Menua Garbitu"
 
 #, fuzzy
 #~ msgid "(no device)"
@@ -2225,10 +2388,6 @@ msgstr ""
 
 #~ msgid "Signal"
 #~ msgstr "Seinalea"
-
-#, fuzzy
-#~ msgid "Close this window??"
-#~ msgstr "Lehioa honetan itxi?"
 
 #~ msgid "Output device 3:"
 #~ msgstr "Irtendako tresna 3:"

@@ -1,15 +1,15 @@
+#ifndef INCLUDED_M_PD_H_
+#define INCLUDED_M_PD_H_
 /* Copyright (c) 1997-1999 Miller Puckette.
 * For information on usage and redistribution, and for a DISCLAIMER OF ALL
 * WARRANTIES, see the file, "LICENSE.txt," in this distribution.  */
-
-#ifndef __m_pd_h_
 
 #if defined(_LANGUAGE_C_PLUS_PLUS) || defined(__cplusplus)
 extern "C" {
 #endif
 
 #define PD_MAJOR_VERSION 0
-#define PD_MINOR_VERSION 55
+#define PD_MINOR_VERSION 57
 #define PD_BUGFIX_VERSION 1
 #define PD_TEST_VERSION ""
 
@@ -128,6 +128,7 @@ typedef unsigned __int64  uint64_t;
 
 EXTERN int pd_compatibilitylevel;   /* e.g., 43 for pd 0.43 compatibility */
 
+#define DEFAULTSRATE 48000      /* default audio sample rate */
 #define MAXPDSTRING 1000        /* use this for anything you want */
 #define MAXPDARG 5              /* max number of args we can typecheck today */
 
@@ -235,6 +236,9 @@ typedef struct _atom
     t_atomtype a_type;
     union word a_w;
 } t_atom;
+
+EXTERN_STRUCT _pdinstance;
+#define t_pdinstance struct _pdinstance
 
 EXTERN_STRUCT _class;
 #define t_class struct _class
@@ -404,14 +408,17 @@ EXTERN int binbuf_getnatom(const t_binbuf *x);
 EXTERN t_atom *binbuf_getvec(const t_binbuf *x);
 EXTERN int binbuf_resize(t_binbuf *x, int newsize);
 EXTERN void binbuf_eval(const t_binbuf *x, t_pd *target, int argc, const t_atom *argv);
+/* binbuf read/write flags */
+#define BINBUF_CR      (1<<0)
+#define BINBUF_SHEBANG (1<<1)
 EXTERN int binbuf_read(t_binbuf *b, const char *filename, const char *dirname,
-    int crflag);
+    int flag);
 EXTERN int binbuf_read_via_canvas(t_binbuf *b, const char *filename, const t_canvas *canvas,
-    int crflag);
+    int flag);
 EXTERN int binbuf_read_via_path(t_binbuf *b, const char *filename, const char *dirname,
-    int crflag);
+    int flag);
 EXTERN int binbuf_write(const t_binbuf *x, const char *filename, const char *dir,
-    int crflag);
+    int flag);
 EXTERN void binbuf_evalfile(t_symbol *name, t_symbol *dir);
 EXTERN t_symbol *binbuf_realizedollsym(t_symbol *s, int ac, const t_atom *av,
     int tonew);
@@ -437,6 +444,7 @@ EXTERN void pd_free(t_pd *x);
 EXTERN void pd_bind(t_pd *x, t_symbol *s);
 EXTERN void pd_unbind(t_pd *x, t_symbol *s);
 EXTERN t_pd *pd_findbyclass(t_symbol *s, const t_class *c);
+EXTERN t_pd *pd_findbyclassname(t_symbol *s, const t_symbol *classname);
 EXTERN void pd_pushsym(t_pd *x);
 EXTERN void pd_popsym(t_pd *x);
 EXTERN void pd_bang(t_pd *x);
@@ -487,6 +495,7 @@ EXTERN void canvas_makefilename(const t_glist *c, const char *file,
 EXTERN t_symbol *canvas_getdir(const t_glist *x);
 EXTERN char sys_font[]; /* default typeface set in s_main.c */
 EXTERN char sys_fontweight[]; /* default font weight set in s_main.c */
+/* in the following functions, 'zoom' argument is not used */
 EXTERN int sys_hostfontsize(int fontsize, int zoom);
 EXTERN int sys_zoomfontwidth(int fontsize, int zoom, int worstcase);
 EXTERN int sys_zoomfontheight(int fontsize, int zoom, int worstcase);
@@ -525,9 +534,9 @@ EXTERN const t_parentwidgetbehavior *pd_getparentwidget(t_pd *x);
     deal with multichannel inputs.  In this case the channel counts of
     the inputs might not match; it's up to the dsp method to figure out what
     to do.  Also, the output signal vectors aren't allocated.  The output
-    channel counts have to be specified by the object at DSP time.  If
-    the object can't put itself on the DSP chain it then has to create
-    outputs anyway and arrange to zero them.
+    channel counts have to be specified by the object at DSP time with the
+    signal_setmultiout() function.  If the object can't put itself on the DSP
+    chain it then has to create outputs anyway and arrange to zero them.
 
     By default, if a tilde object's inputs are unconnected, Pd fills them
     in by adding scalar-to-vector conversions to the DSP chain as needed before
@@ -538,6 +547,25 @@ EXTERN const t_parentwidgetbehavior *pd_getparentwidget(t_pd *x);
     add.  In any case, signal outputs are all vectors, and are allocated
     automatically unless the CLASS_MULTICHANNEL flag is also set.
 */
+
+/* new names with pd_ prefix for class_new() etc.
+Use these if you want to protect against name clashes when
+using within libpd, for example when running in a VST.  If you only want
+to run in Pd as a standalone app the old names below will be OK.
+We only provide new names for the ones that seem likely to clash.  In the
+case of class_addbang, etc., the names are hidden by macros defined
+below.  We don't expect clashes there so we just define them back to the
+old names.  It's unclear where to stop with this name clash avoidance
+hooha, so here the choice is made to do as little as we seem to be able
+to get away with. */
+
+EXTERN t_class *pd_class_new(t_symbol *name, t_newmethod newmethod,
+    t_method freemethod, size_t size, int flags, t_atomtype arg1, ...);
+
+EXTERN void pd_class_addmethod(t_class *c, t_method fn, t_symbol *sel,
+    t_atomtype arg1, ...);
+
+/* ... and here are the traditional names for the same functions: */
 
 EXTERN t_class *class_new(t_symbol *name, t_newmethod newmethod,
     t_method freemethod, size_t size, int flags, t_atomtype arg1, ...);
@@ -586,8 +614,20 @@ typedef void (*t_propertiesfn)(t_gobj *x, struct _glist *glist);
 EXTERN void class_setpropertiesfn(t_class *c, t_propertiesfn f);
 EXTERN t_propertiesfn class_getpropertiesfn(const t_class *c);
 
+/* set a function to be called when the class object is freed. Use this to free
+global resources (e.g. lookup tables) allocated in the class setup function. */
 typedef void (*t_classfreefn)(t_class *);
 EXTERN void class_setfreefn(t_class *c, t_classfreefn fn);
+
+/* set per-instance user data for a given class. 'freefn', if not NULL, will be
+called when a Pd instance is about to be destroyed, so you can release the data.
+If you unset/replace existing instance data, it is your responsibility to free it.
+HINT: you can create and set the per-instance data lazily in the object constructor.
+See libpd/test_libpd/test_libpd.c for an example. */
+typedef void (*t_classdatafn)(void *);
+EXTERN void class_setinstancedata(t_class *c, void *data, t_classdatafn freefn);
+/* get the per-instance user data of a given class */
+EXTERN void *class_getinstancedata(t_class *c);
 
 #ifndef PD_CLASS_DEF
 #define class_addbang(x, y) class_addbang((x), (t_method)(y))
@@ -604,6 +644,8 @@ EXTERN void class_setfreefn(t_class *c, t_classfreefn fn);
 
 /* ------------   printing --------------------------------- */
 
+/* post and pd_post are synonyms; pd_post is safer if dynamically linked */
+EXTERN void pd_post(const char *fmt, ...);
 EXTERN void post(const char *fmt, ...);
 EXTERN void startpost(const char *fmt, ...);
 EXTERN void poststring(const char *s);
@@ -648,11 +690,23 @@ EXTERN int sys_close(int fd);
 EXTERN FILE *sys_fopen(const char *filename, const char *mode);
 EXTERN int sys_fclose(FILE *stream);
 
-/* ------------  threading ------------------- */
+/* ------------- threading ------------------- */
+
+/* NB: do not use this in externals because it may deadlock!
+ * For a safe alternative see pd_queue_mess() */
 EXTERN void sys_lock(void);
 EXTERN void sys_unlock(void);
 EXTERN int sys_trylock(void);
 
+typedef void (*t_messfn)(t_pd *obj, void *data);
+/* send a message to a Pd object from another (helper) thread.
+ * 'fn' will be called on the scheduler thread with 'obj' and 'data'.
+ * If the message has been canceled, the 'obj' argument is NULL, see
+ * pd_queue_cancel() below. NB: do not forget to free the 'data' object! */
+EXTERN void pd_queue_mess(struct _pdinstance *instance, t_pd *obj, void *data, t_messfn fn);
+/* cancel all pending messages for the given object;
+ * typically called in the object destructor AFTER joining the helper thread. */
+EXTERN void pd_queue_cancel(t_pd *obj);
 
 /* --------------- signals ----------------------------------- */
 
@@ -688,6 +742,10 @@ typedef t_int *(*t_perfroutine)(t_int *args);
 
 EXTERN t_signal *signal_new(int length, int nchans, t_float sr,
     t_sample *scalarptr);
+    /* a multichannel class (see CLASS_MULTICHANNEL) must call this function
+    on every output to replace the dummy signal with a real signal with the
+    appropriate channel count. NOTE: 'nchans' cannot be less than one, i.e.
+    empty signals are not allowed! */
 EXTERN void signal_setmultiout(t_signal **sig, int nchans);
 
 EXTERN t_int *plus_perform(t_int *args);
@@ -760,7 +818,7 @@ EXTERN t_float dbtopow(t_float);
 
 EXTERN t_float q8_sqrt(t_float);
 EXTERN t_float q8_rsqrt(t_float);
-#ifndef N32
+#if !defined(__mips) || !defined(_ABIN32)
 EXTERN t_float qsqrt(t_float);  /* old names kept for extern compatibility */
 EXTERN t_float qrsqrt(t_float);
 #endif
@@ -874,7 +932,8 @@ defined, there is a "te_xpix" field in objects, not a "te_xpos" as before: */
 
 #define PD_USE_TE_XPIX
 
-#if defined(__i386__) || defined(__x86_64__) || defined(__arm__) || defined(__aarch64__)
+#if defined(__i386__) || defined(__x86_64__) || defined(__arm__) || defined(__aarch64__) \
+    || defined(_M_IX86) || defined(_M_X64) || defined(_M_ARM) || defined(_M_ARM64)
 
 /* a test for NANs and denormals.
    WARNING: PD_BADFLOAT(0) = 1 -- you can replace a 'BADFLOAT' by 0 but don't
@@ -1005,7 +1064,6 @@ struct _pdinstance
     int pd_islocked;
 #endif
 };
-#define t_pdinstance struct _pdinstance
 EXTERN t_pdinstance pd_maininstance;
 
 /* m_pd.c */
@@ -1016,7 +1074,7 @@ EXTERN t_pdinstance *pd_getinstance(void);
 EXTERN void pdinstance_free(t_pdinstance *x);
 #endif /* PDINSTANCE */
 
-#if defined(PDTHREADS) && defined(PDINSTANCE)
+#if PDTHREADS && defined(PDINSTANCE)
 #ifdef _MSC_VER
 #define PERTHREAD __declspec(thread)
 #else
@@ -1063,6 +1121,18 @@ EXTERN t_symbol s_pointer, s_float, s_symbol, s_bang, s_list, s_anything,
   s_signal, s__N, s__X, s_x, s_y, s_;
 #endif
 
+#ifdef VST_CLEANSER
+/* LATER get rid of this, perhaps in 2035 .
+If we're in a VST plug-in and want to import plug-ins that use symbols like
+"s__X" directly, we need to provide them even though PDINSTANCE is set.  In
+this case we need to cleanse occurrences of the global symbols so that plug-ins
+don't bind to them or use them in messages.  So we expect the VST plug-in to
+provide those global symbols, along with a function to catch the extern using
+them and alias them to the per-instance version of the same symbol.  This should
+go along with a warning message that this will get removed someday. */
+void vst_cleanser(t_symbol **s);
+#endif
+
 EXTERN t_canvas *pd_getcanvaslist(void);
 EXTERN int pd_getdspstate(void);
 
@@ -1085,5 +1155,4 @@ EXTERN void pd_undo_set_objectstate(t_canvas*canvas, t_pd*x, t_symbol*s,
 }
 #endif
 
-#define __m_pd_h_
-#endif /* __m_pd_h_ */
+#endif /* INCLUDED_M_PD_H_ */

@@ -34,8 +34,10 @@ char *pd_version = "Pd-" stringify(PD_MAJOR_VERSION) "." \
 stringify(PD_MINOR_VERSION) "." stringify(PD_BUGFIX_VERSION) "\
  (" stringify(PD_TEST_VERSION) ")";
 
+#ifdef COMPILEDATE
 char pd_compiletime[] = __TIME__;
 char pd_compiledate[] = __DATE__;
+#endif
 
 void pd_init(void);
 void pd_term(void);
@@ -53,6 +55,7 @@ void alsa_adddev(const char *name);
 #endif
 int sys_oktoloadfiles(int done);
 void sys_doneglobinit( void);
+char sys_devicename[MAXPDSTRING] = "Pure Data";
 
 int sys_debuglevel;
 int sys_verbose;
@@ -74,9 +77,9 @@ typedef struct _patchlist
     char *pl_args;
 } t_patchlist;
 
-static t_patchlist *sys_openlist;
-static t_namelist *sys_messagelist;
-static int sys_version;
+static t_namelist *tmp_externlist = 0;
+static t_patchlist *sys_openlist = 0;
+static t_namelist *sys_messagelist = 0;
 int sys_oldtclversion;      /* hack to warn g_rtext.c about old text sel */
 
 int sys_nmidiout = -1;
@@ -96,7 +99,7 @@ static int sys_listplease;
 
 int sys_externalschedlib;
 char sys_externalschedlibname[MAXPDSTRING];
-static int sys_batch;
+int sys_batch;
 const char *pd_extraflags = 0;
 int sys_run_scheduler(const char *externalschedlibname,
     const char *sys_extraflagsstring);
@@ -125,16 +128,12 @@ static t_fontinfo sys_fontspec[] = {
     {8, 5, 11}, {10, 6, 13}, {12, 7, 16},
     {16, 10, 19}, {24, 14, 29}, {36, 22, 44}};
 #define NFONT (sizeof(sys_fontspec)/sizeof(*sys_fontspec))
-#define NZOOM 2
 
     /* here are actual measured font sizes; they are overwritten from the
     GUI if/when the GUI starts up. */
-static t_fontinfo sys_gotfonts[NZOOM][NFONT]  = {
-  {{8,  5, 11},  {10,  6, 13},  {12,  7, 16},  {16, 10, 19},  {24, 14, 29},
-    {36, 22, 44}},
-  {{16, 10, 22},  {20, 12, 26},  {24, 14, 32},  {32, 20, 38},  {48, 28, 58},
-    {72, 44, 88}}
-};
+static t_fontinfo sys_gotfonts[NFONT]  = {
+  {8,  5, 11},  {10,  6, 13},  {12,  7, 16},  {16, 10, 19},  {24, 14, 29},
+    {36, 22, 44}};
 
 /* here are some measured font size structs for example:
 MSW:
@@ -168,27 +167,29 @@ int sys_nearestfontsize(int fontsize)
     return (sys_fontspec[sys_findfont(fontsize)].fi_pointsize);
 }
 
+/* in the following functions, 'zoom' or 'zoomarg' arguments aren't used anymore,
+but are kept for compatibility */
+
 int sys_hostfontsize(int fontsize, int zoom)
 {
-    zoom = (zoom < 1 ? 1 : (zoom > NZOOM ? NZOOM : zoom));
-    return (sys_gotfonts[zoom-1][sys_findfont(fontsize)].fi_pointsize);
+    return (sys_gotfonts[sys_findfont(fontsize)].fi_pointsize);
 }
 
 int sys_zoomfontwidth(int fontsize, int zoomarg, int worstcase)
 {
-    int zoom = (zoomarg < 1 ? 1 : (zoomarg > NZOOM ? NZOOM : zoomarg)), ret;
+    int ret;
     if (worstcase)
-        ret = zoom * sys_fontspec[sys_findfont(fontsize)].fi_width;
-    else ret = sys_gotfonts[zoom-1][sys_findfont(fontsize)].fi_width;
+        ret = sys_fontspec[sys_findfont(fontsize)].fi_width;
+    else ret = sys_gotfonts[sys_findfont(fontsize)].fi_width;
     return (ret < 1 ? 1 : ret);
 }
 
 int sys_zoomfontheight(int fontsize, int zoomarg, int worstcase)
 {
-    int zoom = (zoomarg < 1 ? 1 : (zoomarg > NZOOM ? NZOOM : zoomarg)), ret;
+    int ret;
     if (worstcase)
-        ret = (zoom * sys_fontspec[sys_findfont(fontsize)].fi_height);
-    else ret = sys_gotfonts[zoom-1][sys_findfont(fontsize)].fi_height;
+        ret = sys_fontspec[sys_findfont(fontsize)].fi_height;
+    else ret = sys_gotfonts[sys_findfont(fontsize)].fi_height;
     return (ret < 1 ? 1 : ret);
 }
 
@@ -286,19 +287,18 @@ void glob_initfromgui(void *dummy, t_symbol *s, int argc, t_atom *argv)
     int did_fontwarning = 0;
     int j;
     sys_oldtclversion = atom_getfloatarg(1, argc, argv);
-    if (argc != 2 + 3 * NZOOM * NFONT)
+    if (argc != 2 + 3 * NFONT)
         bug("glob_initfromgui");
-    for (j = 0; j < NZOOM; j++)
-        for (i = 0; i < NFONT; i++)
+    for (i = 0; i < NFONT; i++)
     {
-        int size   = atom_getfloatarg(3 * (i + j * NFONT) + 2, argc, argv);
-        int width  = atom_getfloatarg(3 * (i + j * NFONT) + 3, argc, argv);
-        int height = atom_getfloatarg(3 * (i + j * NFONT) + 4, argc, argv);
+        int size   = atom_getfloatarg(3 * i + 2, argc, argv);
+        int width  = atom_getfloatarg(3 * i + 3, argc, argv);
+        int height = atom_getfloatarg(3 * i + 4, argc, argv);
         if (!(size && width && height))
         {
-            size   = (j+1)*sys_fontspec[i].fi_pointsize;
-            width  = (j+1)*sys_fontspec[i].fi_width;
-            height = (j+1)*sys_fontspec[i].fi_height;
+            size   = sys_fontspec[i].fi_pointsize;
+            width  = sys_fontspec[i].fi_width;
+            height = sys_fontspec[i].fi_height;
             if (!did_fontwarning)
             {
                 logpost(NULL,
@@ -306,13 +306,13 @@ void glob_initfromgui(void *dummy, t_symbol *s, int argc, t_atom *argv)
                 did_fontwarning = 1;
             }
         }
-        sys_gotfonts[j][i].fi_pointsize = size;
-        sys_gotfonts[j][i].fi_width = width;
-        sys_gotfonts[j][i].fi_height = height;
+        sys_gotfonts[i].fi_pointsize = size;
+        sys_gotfonts[i].fi_width = width;
+        sys_gotfonts[i].fi_height = height;
 #if 0
             fprintf(stderr, "font (%d %d %d)\n",
-                sys_gotfonts[j][i].fi_pointsize, sys_gotfonts[j][i].fi_width,
-                    sys_gotfonts[j][i].fi_height);
+                sys_gotfonts[i].fi_pointsize, sys_gotfonts[i].fi_width,
+                    sys_gotfonts[i].fi_height);
 #endif
     }
     sys_doneglobinit();  /* tell s_inter.c to vis our canvases now that
@@ -324,12 +324,24 @@ static void sys_init_paths(void);
 static void sys_printusage(void);
 void sys_init_audio(void);  /* bad that init_midi is here but init_audio not */
 
+static void print_info(int verbose, int version)
+{
+    if (verbose || version)
+#ifdef COMPILEDATE
+        fprintf(stderr, "%s compiled %s %s\n",
+            pd_version, pd_compiletime, pd_compiledate);
+#else
+        fprintf(stderr, "%s\n", pd_version);
+#endif
 
+    if (verbose)
+        fprintf(stderr, "float precision = %lu bits\n", sizeof(t_float)*8);
+}
 
 /* this is called from main() in s_entry.c */
 int sys_main(int argc, const char **argv)
 {
-    int i, noprefs, ret;
+    int i, noprefs, ret, do_version=0, do_verbose=0;
     const char *prefsfile = "";
     char cwd[MAXPDSTRING];
     t_namelist *nl;
@@ -391,30 +403,42 @@ int sys_main(int argc, const char **argv)
         /* for prefs override */
         if (!strcmp(argv[i], "-noprefs"))
             noprefs = 1;
+        else if (!strcmp(argv[i], "-prefs"))
+            noprefs = 0;
         else if (!strcmp(argv[i], "-prefsfile") && i < argc-1)
+        {
             prefsfile = argv[i+1];
+            i++;
+        }
         /* for external scheduler (to ignore audio api in sys_loadpreferences) */
         else if (!strcmp(argv[i], "-schedlib") && i < argc-1)
+        {
             sys_externalschedlib = 1;
+            i++;
+        }
+        else if (!strcmp(argv[i], "-verbose"))
+            do_verbose++;
+        else if (!strcmp(argv[i], "-noverbose"))
+            do_verbose--;
+        else if (!strcmp(argv[i], "-version"))
+            do_version = 1;
         else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "-help"))
         {
             sys_printusage();
-            return (1);
+            return (0);
         }
+    }
+    print_info(do_verbose, do_version);
+    if(do_version)    /* if we were just asked for our version, exit here. */
+    {
+        fflush(stderr);
+        return (0);
     }
     if (!noprefs)       /* load preferences before parsing args to allow ... */
         sys_loadpreferences(prefsfile, 1);  /* args to override prefs */
     if (sys_argparse(argc-1, argv+1))           /* parse cmd line args */
         return (1);
-    if (sys_verbose || sys_version) fprintf(stderr, "%s compiled %s %s\n",
-        pd_version, pd_compiletime, pd_compiledate);
-    if (sys_verbose)
-        fprintf(stderr, "float precision = %lu bits\n", sizeof(t_float)*8);
-    if (sys_version)    /* if we were just asked our version, exit here. */
-    {
-        fflush(stderr);
-        return (0);
-    }
+
     sys_setsignalhandlers();
     sys_init_paths();   /* set paths before starting GUI which wants them */
     if (!sys_dontstartgui &&
@@ -425,13 +449,19 @@ int sys_main(int argc, const char **argv)
     sys_init_midi();
     sys_init_audio();
          /* load dynamic libraries specified with "-lib" args */
-    if (sys_oktoloadfiles(0))
+    if (sys_oktoloadfiles(0) || noprefs)
     {
         for  (nl = STUFF->st_externlist; nl; nl = nl->nl_next)
             if (!sys_load_lib(0, nl->nl_string))
                 post("%s: can't load library", nl->nl_string);
         sys_oktoloadfiles(1);
     }
+    for  (nl = tmp_externlist; nl; nl = nl->nl_next)
+    {
+        if (!sys_load_lib(0, nl->nl_string))
+            post("%s: can't load library", nl->nl_string);
+    }
+
         /* open patches specifies with "-open" args */
     for (pl = sys_openlist; pl; pl = pl->pl_next)
         openit(cwd, pl->pl_file, pl->pl_args);
@@ -482,6 +512,7 @@ static char *(usagemessage[]) = {
 "-callback        -- use callbacks if possible\n",
 "-nocallback      -- use polling-mode (true by default)\n",
 "-listdev         -- list audio and MIDI devices\n",
+"-devicename      -- device name for this pd session used by audio and midi APIs\n",
 
 #ifdef USEAPI_OSS
 "-oss             -- use OSS audio API\n",
@@ -887,8 +918,7 @@ int sys_argparse(int argc, const char **argv)
         {
             if (argc < 2)
                 goto usage;
-            as.a_api = API_JACK;
-            jack_client_name(argv[1]);
+            pd_snprintf(sys_devicename, MAXPDSTRING-1, argv[1]);
             argc -= 2; argv +=2;
         }
 #else
@@ -969,6 +999,13 @@ int sys_argparse(int argc, const char **argv)
         {
             sys_listplease = 1;
             argc--; argv++;
+        }
+        else if (!strcmp(*argv, "-devicename"))
+        {
+            if (argc < 2)
+                goto usage;
+            pd_snprintf(sys_devicename, MAXPDSTRING-1, argv[1]);
+            argc -= 2; argv +=2;
         }
         else if (!strcmp(*argv, "-soundindev") ||
             !strcmp(*argv, "-audioindev"))
@@ -1223,8 +1260,8 @@ int sys_argparse(int argc, const char **argv)
             if (argc < 2)
                 goto usage;
 
-            STUFF->st_externlist =
-                namelist_append_files(STUFF->st_externlist, argv[1]);
+            tmp_externlist =
+                namelist_append_files(tmp_externlist, argv[1]);
             argc -= 2; argv += 2;
         }
         else if ((!strcmp(*argv, "-font-size") || !strcmp(*argv, "-font")))
@@ -1268,7 +1305,7 @@ int sys_argparse(int argc, const char **argv)
         }
         else if (!strcmp(*argv, "-version"))
         {
-            sys_version = 1;
+                /* handled in the pre-scan */
             argc--; argv++;
         }
         else if (!strcmp(*argv, "-d") && argc > 1 &&
@@ -1422,6 +1459,8 @@ int sys_argparse(int argc, const char **argv)
         }
         else if (!strcmp(*argv, "-noprefs")) /* did this earlier */
             argc--, argv++;
+        else if (!strcmp(*argv, "-prefs")) /* did this earlier */
+            argc--, argv++;
         else if (!strcmp(*argv, "-prefsfile") && argc > 1) /* this too */
             argc -= 2, argv +=2;
         else
@@ -1431,8 +1470,13 @@ int sys_argparse(int argc, const char **argv)
             return (1);
         }
     }
-    if (sys_batch)
+    if (sys_batch)  /* if batch, turn off gui, real-time, audio and MIDI */
+    {
         sys_dontstartgui = 1;
+        sys_hipriority = 0;
+        as.a_noutdev = as.a_nchoutdev = as.a_nindev = as.a_nchindev = 0;
+        sys_nmidiin = sys_nmidiout = 0;
+    }
     if (sys_dontstartgui)
         sys_printtostderr = 1;
 #ifdef _WIN32
@@ -1539,7 +1583,10 @@ t_symbol *sys_decodedialog(t_symbol *s)
     const char *sp = s->s_name;
     int i;
     if (*sp != '+')
-        bug("sys_decodedialog: %s", sp);
+    {
+            /* not encoded; just return the symbol as is */
+        return s;
+    }
     else sp++;
     for (i = 0; i < MAXPDSTRING-1; i++, sp++)
     {

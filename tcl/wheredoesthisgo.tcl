@@ -36,6 +36,10 @@ proc open_file {filename} {
 # ------------------------------------------------------------------------------
 # procs for panels (openpanel, savepanel)
 proc pdtk_openpanel {target localdir {mode 0} {parent .pdwindow}} {
+    catch {
+        # on Tcl9.x, 'file normalize' no longer expands "~"
+        set localdir [file tildeexpand $localdir]
+    }
     set localdir [file normalize $localdir]
     if { $::pd::private::lastopendir == "" } {
         if { ! [file isdirectory $::fileopendir]} {
@@ -90,6 +94,10 @@ proc pdtk_openpanel {target localdir {mode 0} {parent .pdwindow}} {
 
 
 proc pdtk_savepanel {target localdir {parent .pdwindow}} {
+    catch {
+        # on Tcl9.x, 'file normalize' no longer expands "~"
+        set localdir [file tildeexpand $localdir]
+    }
     set localdir [file normalize $localdir]
     if { $::pd::private::lastsavedir == "" } {
         if { ! [file isdirectory $::filenewdir]} {
@@ -158,7 +166,7 @@ proc tkcanvas_name {mytoplevel} {
 # position one window over another
 proc position_over_window {child parent} {
     if {![winfo exists $parent]} {return}
-    # use internal tk::PlaceWindow http://wiki.tcl.tk/534
+    # use internal tk::PlaceWindow https://wiki.tcl-lang.org/page/Bag+of+Tk+algorithms
     # so fallback if not available
     if {[catch {tk::PlaceWindow $child widget $parent}]} {
         set x [expr [winfo x $parent] + ([winfo width $parent] / 2) - ([winfo reqwidth $child] / 2)]

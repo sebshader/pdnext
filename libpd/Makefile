@@ -76,6 +76,9 @@ MORECFLAGS =
 # additional linker flags to override to add more (like "-g").
 MORELDFLAGS =
 
+# additional source files you might want
+MORESRC =
+
 CFLAGS = $(CPPFLAGS) $(PLATFORM_CFLAGS) $(CODECFLAGS) $(MORECFLAGS)
 LDFLAGS = $(PLATFORM_LDFLAGS) $(MORELDFLAGS)
 
@@ -93,7 +96,8 @@ PDSRC = d_arithmetic.c d_array.c d_ctl.c d_dac.c d_delay.c d_fft.c \
         s_net.c s_path.c  s_print.c s_utf8.c \
         x_acoustics.c x_arithmetic.c x_array.c x_connective.c x_file.c x_gui.c \
         x_interface.c x_list.c x_midi.c x_misc.c x_net.c x_scalar.c x_text.c \
-        x_time.c x_vexp.c x_vexp_if.c x_vexp_fun.c
+        x_time.c x_vexp.c x_vexp_if.c x_vexp_fun.c \
+        closebang.c initbang.c
 
 EXTRASRC = bob~.c bonk~.c choice.c fiddle~.c loop~.c lrshift~.c pique.c \
            pdsched.c pd~.c sigmund~.c stdout.c
@@ -101,7 +105,7 @@ EXTRASRC = bob~.c bonk~.c choice.c fiddle~.c loop~.c lrshift~.c pique.c \
 LIBPDSRC = s_libpdmidi.c x_libpdreceive.c z_hooks.c z_libpd.c \
            z_print_util.c z_queued.c z_ringbuffer.c
 
-SRC = $(PDSRC) $(EXTRASRC) $(LIBPDSRC)
+SRC = $(PDSRC) $(EXTRASRC) $(LIBPDSRC) $(MORESRC)
 
 OBJ = $(SRC:.c=.o)
 

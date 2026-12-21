@@ -12,13 +12,12 @@ if { [catch {wm withdraw .} fid] } { exit 2 }
 
 # This is mainly for OSX as older versions only
 # have 8.4 while newer versions have 8.5.
-if { [catch {package provide Tcl 8.5}] } {
+if { [catch {package require Tcl 8.5 9}] } {
     # Tcl 8.5 not available
     package require Tcl 8.4
     package require Tk
 } else {
-    # Tcl 8.5 is available
-    package require Tcl 8.5
+    # Tcl >=8.5,>=9 is available
     package require Tk
 
     # replace Tk widgets with Ttk widgets on 8.5
@@ -48,6 +47,7 @@ package require dialog_midi
 package require dialog_path
 package require dialog_startup
 package require dialog_preferences
+package require dialog_bindings
 package require helpbrowser
 package require pd_menucommands
 package require opt_parser
@@ -82,6 +82,7 @@ namespace import ::pdtk_canvas::pdtk_canvas_editmode
 namespace import ::pdtk_canvas::pdtk_canvas_getscroll
 namespace import ::pdtk_canvas::pdtk_canvas_setparents
 namespace import ::pdtk_canvas::pdtk_canvas_reflecttitle
+namespace import ::pdtk_canvas::pdtk_canvas_setcolors
 namespace import ::pdtk_canvas::pdtk_canvas_menuclose
 namespace import ::dialog_array::pdtk_array_dialog
 namespace import ::dialog_audio::pdtk_audio_dialog
@@ -111,6 +112,7 @@ namespace import ::dialog_array::pdtk_array_listview_closeWindow
 # should all have been properly initialized by the time startup plugins are
 # loaded.
 
+set PD_APPLICATION_NAME "Pd"
 set PD_MAJOR_VERSION 0
 set PD_MINOR_VERSION 0
 set PD_BUGFIX_VERSION 0
@@ -132,7 +134,18 @@ set host ""
 set port 0
 
 # canvas font, received from pd in pdtk_pd_startup, set in s_main.c
-set font_family "courier"
+set font_families {
+    "DejaVu Sans Mono"
+    "Bitstream Vera Sans Mono"
+    "Menlo"
+    "Monaco"
+    "Inconsolata"
+    "Courier 10 Pitch"
+    "Andale Mono"
+    "Droid Sans Mono"
+}
+
+set font_family "Courier"
 set font_weight "normal"
 # sizes of chars for each of the Pd fixed font sizes:
 # width(pixels)  height(pixels)
@@ -223,7 +236,7 @@ array set childwindows {}  ;# all child windows based on mytoplevel IDs
 array set parentwindows {} ;# topmost parent window ID based on mytoplevel IDs
 
 # variables for holding the menubar to allow for configuration by plugins
-set ::pdwindow_menubar ".menubar"
+set ::pdwindow_menubar ".pdmenu"
 set ::patch_menubar   ".menubar"
 set ::dialog_menubar   ""
 
@@ -239,38 +252,28 @@ set undo_action no
 set redo_action no
 
 # color scheme
+#
+# This array holds colors for roles that either do not have a color in Pd
+# itself (e.g. fill colors, the console, text windows, the help browser), or
+# that have been overridden (by a plugin or user preferences):
+# - if a role is in this array, its value is used.  An empty value means
+#   "use the system default" (or no fill for boxes).
+# - otherwise ::pdtk_canvas::get_color uses the color sent by Pd, which follows
+#   Pd's own "colors" message (foreground, background, selection, GOP).
+# So to override the color of e.g. object box outlines, set
+# ::pd_colors(obj_box_outline).  The roles that Pd provides colors for are:
+#   selected selection_rectangle msg_iolet msg_iolet_border signal_iolet
+#   signal_iolet_border obj_box_outline obj_box_outline_broken obj_box_text
+#   msg_box_outline msg_box_text atom_box_outline atom_box_focus_outline
+#   atom_box_text atom_box_label msg_cord signal_cord canvas_fill
+#   canvas_text_cursor comment graph_outline graph_text graph_open array_name
+#   array_values gop_box
 array set ::pd_colors {
-selected "#00f"
-selection_rectangle "#000"
 txt_highlight ""
 txt_highlight_front ""
-msg_iolet "#000"
-msg_iolet_border "#000"
-signal_iolet "#000"
-signal_iolet_border "#000"
-obj_box_outline "#000"
 obj_box_fill ""
-obj_box_text "#000"
-msg_box_outline "#000"
 msg_box_fill ""
-msg_box_text "#000"
-atom_box_outline "#000"
-atom_box_focus_outline "#000"
 atom_box_fill ""
-atom_box_text "#000"
-atom_box_label "#000"
-msg_cord "#000"
-signal_cord "#000"
-obj_box_outline_broken "#000"
-canvas_fill "#FFFFFF"
-canvas_text_cursor ""
-comment "#000"
-graph_outline "#000"
-graph_text "#000"
-graph_open "#c0c0c0"
-array_name "#000"
-array_values "#000"
-gop_box "#FF8080"
 text_window_fill "#FFFFFF"
 text_window_text "#000"
 text_window_highlight ""
@@ -302,7 +305,7 @@ namespace eval ::pdgui:: {
 # - for the sake of clarity, there should not be any inline code, everything
 #   should be in a proc that is ultimately triggered from main()
 # - if a menu_* proc opens a dialog panel, that proc is called menu_*_dialog
-# - use "eq/ne" for string comparison, NOT "==/!=" (http://wiki.tcl.tk/15323)
+# - use "eq/ne" for string comparison, NOT "==/!=" (https://wiki.tcl-lang.org/page/ne)
 #
 #
 ## Names for Common Variables
@@ -364,7 +367,8 @@ proc init_for_platform {} {
             # some platforms have a menubar on the top, so place below them
             set ::menubarsize 0
             # trying loading icon in the GUI directory
-            if {$::tcl_version >= 8.5} {
+            # the X-server on IRIX (and IRIX64) cannot handle this, so we exclude that platform
+            if {$::tcl_version >= 8.5 && [ string first IRIX $::tcl_platform(os) ] == -1} {
                 set icon [file join $::sys_guidir pd.gif]
                 if {[file readable $icon]} {
                     catch {
@@ -386,7 +390,7 @@ proc init_for_platform {} {
             # load tk::mac event callbacks here, this way launching pd
             # from the commandline incorporates the special mac event handling
             package require apple_events
-            set ::modifier "Mod1"
+            set ::modifier "Command"
             if {$::tcl_version < 8.5} {
                 # old default font for Tk 8.4 on macOS
                 # since font detection requires 8.5+
@@ -395,6 +399,8 @@ proc init_for_platform {} {
                 # hack until DVSM bug is fixed on macOS 10.15+
                 set ::font_family "Menlo"
             }
+            # prefer the default font if a user-supplied font-face cannot be found
+            set ::font_families [ linsert $::font_families 0 $::font_family ]
             option add *DialogWindow*background "#E8E8E8" startupFile
             option add *DialogWindow*Entry.highlightBackground "#E8E8E8" startupFile
             option add *DialogWindow*Button.highlightBackground "#E8E8E8" startupFile
@@ -467,6 +473,7 @@ proc init_for_platform {} {
             set ::cursor_editmode_resize "sb_h_double_arrow"
         }
     }
+
 }
 
 # ------------------------------------------------------------------------------
@@ -494,11 +501,7 @@ proc get_font_for_size {fsize} {
 # always do a good job of choosing in respect to Pd's needs.  So this chooses
 # from a list of fonts that are known to work well with Pd.
 proc find_default_font {} {
-    set testfonts {
-        "DejaVu Sans Mono" "Bitstream Vera Sans Mono" "Menlo" "Monaco" \
-        "Inconsolata" "Courier 10 Pitch" "Andale Mono" "Droid Sans Mono"
-    }
-    foreach family $testfonts {
+    foreach family $::font_families {
         if {[lsearch -exact -nocase [font families] $family] > -1} {
             set ::font_family $family
             break
@@ -584,9 +587,7 @@ proc pdtk_pd_startup {major minor bugfix test
     if {$::tcl_version >= 8.5} {find_default_font}
     set_base_font $sys_font $sys_fontweight
     set ::font_measured [fit_font_into_metrics $::font_family $::font_weight $::font_metrics]
-    set ::font_zoom2_measured [fit_font_into_metrics $::font_family $::font_weight $::font_zoom2_metrics]
-    ::pd_bindings::class_bindings
-    ::pd_bindings::global_bindings
+    ::pd_bindings::setup
     ::pd_menus::create_menubar
     ::pdwindow::create_window
     ::pdwindow::configure_menubar
@@ -595,16 +596,22 @@ proc pdtk_pd_startup {major minor bugfix test
     load_startup_plugins
     ::pdwindow::set_colors
     pdsend "pd init [enquote_path [pwd]] $oldtclversion \
-        $::font_measured $::font_zoom2_measured"
+        $::font_measured"
     open_filestoopen
     set ::done_init 1
+}
+
+proc ::pdgui::raisewindow {mytoplevel} {
+    if { [ winfo exists ${mytoplevel} ] } {
+           wm deiconify ${mytoplevel}
+           raise ${mytoplevel}
+       }
 }
 
 ##### routine to ask user if OK and, if so return '1' (or else '0')
 # (this really should be in some other file)
 proc pdtk_yesnodialog {mytoplevel message default} {
-    wm deiconify $mytoplevel
-    raise $mytoplevel
+    ::pdgui::raisewindow ${mytoplevel}
     if {$::windowingsystem eq "win32"} {
            set answer [tk_messageBox -message [_ $message] -type yesno \
                                      -default $default -icon question \
@@ -707,9 +714,9 @@ proc singleton {key} {
 }
 
 proc singleton_request {offset maxbytes} {
-## the next 2 lines raise the focus to the given window (and change desktop)
-#    wm deiconify .pdwindow
-#    raise .pdwindow
+    ## the next line raises the focus to the given window
+    ## (and might change desktop)
+    # ::pdgui::raisewindow .pdwindow
     return [tk appname]
 }
 
@@ -757,7 +764,7 @@ proc check_for_running_instances { } {
         "aqua" {
             # handled by ::tk::mac::OpenDocument in apple_events.tcl
         } "x11" {
-            # http://wiki.tcl.tk/1558
+            # https://wiki.tcl-lang.org/page/singleton+application
             # TODO replace PUREDATA name with path so this code is a singleton
             # based on install location rather than this hard-coded name
             if {![singleton ${::pdgui::scriptname}_MANAGER ]} {
@@ -771,7 +778,7 @@ proc check_for_running_instances { } {
                 selection own -command first_lost -selection ${::pdgui::scriptname} .
             }
         } "win32" {
-            ## http://wiki.tcl.tk/8940
+            ## https://wiki.tcl-lang.org/page/ddeexec
             package require dde ;# 1.4 or later needed for full unicode support
             set topic "Pure_Data_DDE_Open ${::pdgui::scriptname}"
             # if no DDE service is running, start one and claim the name
@@ -793,14 +800,38 @@ proc check_for_running_instances { } {
 # ------------------------------------------------------------------------------
 # load plugins on startup
 
-proc load_plugin_script {filename} {
+proc load_plugin_script {filename {duplicate basename} {warn 1}} {
+    # read $filename and evaluate it (for loading plugins)
+    # $duplicate: specifies how to check for duplicates; possible values are
+    # - ignore: do not do any duplicate checking (might load scripts multiple times)
+    # - basename: only check the base filename (without path) [ DEFAULT ]
+    # - filename: check the full $filename
+    # $warn: whether an attempt to load a script multiple times leads to a warning or not
+    # - 1 : warn if duplicate [ DEFAULT ]
+    # - 0 : silently ignore duplicates
     global errorInfo
 
-    set basename [file tail $filename]
-    if {[lsearch $::loaded_plugins $basename] > -1} {
-        ::pdwindow::post [ format [_ "'%1\$s' already loaded, ignoring: '%2\$s'"] $basename $filename]
+    if {[ file exists $filename ]} {} else {
+        ::pdwindow::post [_ "Ignoring non-existant plugin '%s'" $filename]
         ::pdwindow::post "\n"
         return
+    }
+
+    set basename [ file tail $filename ]
+    if { $duplicate eq "filename" } {
+        set dupe $filename
+    } else {
+        set dupe $basename
+    }
+
+    if { $duplicate ne "ignore" } {
+        if {[lsearch $::loaded_plugins $dupe] > -1} {
+            if { $warn } {
+                ::pdwindow::post [ format [_ "'%1\$s' already loaded, ignoring: '%2\$s'"] $basename $filename]
+                ::pdwindow::post "\n"
+            }
+            return
+        }
     }
 
     ::pdwindow::debug [ format [_ "Loading plugin: %s"] $filename ]
@@ -816,9 +847,18 @@ proc load_plugin_script {filename} {
         ::pdwindow::error "\n-----------\n"
     } else {
         lappend ::loaded_plugins $basename
+        if { $basename ne $filename } {
+               lappend ::loaded_plugins $filename
+        }
     }
 }
 
+proc load_plugin {name {path {}}} {
+    # load a GUI plugin $name (without extension) found in $path
+    # so the actual filename is "${path}/${name}.tcl"
+    set filename [ file join ${path} ${name} ]
+    load_plugin_script "${filename}.tcl" filename 0
+}
 proc load_startup_plugins {} {
     # load built-in plugins
     load_plugin_script [file join $::sys_guidir pd_deken.tcl]
